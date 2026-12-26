@@ -76,16 +76,16 @@ export async function logout() {
 
 /** For a new account, and for a new address that was chosen while claiming. */
 export async function verifyEmail(ticket, code) {
-  const t = step(ticket, 'signup', 'email_change');
-  t.answer ||= await verify(t.purpose, t.email, code); // a repeated try does not need a second code
+  const t = step(ticket, 'signup', 'known', 'email_change');
+  t.answer ||= await verify(t.purpose === 'known' ? 'email' : t.purpose, t.email, code); // a repeated try does not need a second code
   const { status } = await enter(t.answer, t.form);
   tickets.delete(ticket);
   return { status };
 }
 
 export async function resendCode(ticket) {
-  const t = step(ticket, 'signup', 'email_change', 'claim', 'reset');
-  if (t.purpose === 'claim') await auth('otp', { email: t.email, create_user: true });
+  const t = step(ticket, 'signup', 'known', 'email_change', 'claim', 'reset');
+  if (['claim', 'known'].includes(t.purpose)) await auth('otp', { email: t.email, create_user: true });
   else if (t.purpose === 'reset') await auth('recover', { email: t.email });
   else await auth('resend', { type: t.purpose, email: t.email });
   return { ticket };
@@ -114,8 +114,11 @@ export async function register(form) {
   // Kept with the login until the email is verified, so the person can also finish on another day or device.
   const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: values.batchNumber, program: form.program || '' };
   const user = await auth('signup', { email: values.email, password: form.password, data: { registration } });
-  if (user.identities?.length === 0) throw new AppError('An account already uses this email. Log in, or use “Forgot your password?”.', 'duplicate', { email: 'Already in use' });
-  return { ticket: open({ purpose: 'signup', email: values.email, form: { ...registration, idCard: form.idCard, password: form.password } }), email: values.email };
+  // The email has a login already, for example from a claim that found no profile. A code shows that it is the same person.
+  // Then a login without a profile goes on with this registration, and someone with a profile is simply logged in.
+  const known = user.identities?.length === 0;
+  if (known) await auth('otp', { email: values.email, create_user: false });
+  return { ticket: open({ purpose: known ? 'known' : 'signup', email: values.email, form: { ...registration, idCard: form.idCard, password: form.password } }), email: values.email };
 }
 
 async function finishRegistration(s, form) {
@@ -153,7 +156,12 @@ export async function startClaim(identifier) {
 export async function verifyClaim(ticket, code) {
   const t = step(ticket, 'claim');
   t.answer ||= await verify('email', t.email, code);
-  const found = await rpc('claim_preview', {}, { token: t.answer.access_token });
+  let found;
+  try { found = await rpc('claim_preview', {}, { token: t.answer.access_token }); } catch (e) {
+    if (e.code !== 'not_found') throw e;
+    await signOut(t.answer.access_token);
+    throw new AppError('Your code is correct, but no waiting profile uses this email. Go back to login and choose Register, or ask an administrator for help.', 'not_found');
+  }
   return { ...found, email: t.email };
 }
 
