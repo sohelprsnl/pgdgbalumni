@@ -1,0 +1,95 @@
+/** Requests that need a decision, and possible duplicate records. */
+import { api } from '../../api.js';
+import { FIELD } from '../../core/fields.js';
+import { batchName, displayValue, fmtDate, inBatch } from '../../core/format.js';
+import { $, html, on, render } from '../../core/html.js';
+import { confirmBox, dialog, empty, onSubmit, options, run, statusBadge, toast } from '../../ui/components.js';
+
+const TYPE = { registration: 'New registration', claim_help: 'Help with a claim', deletion: 'Account deletion' };
+const APPROVE = { registration: 'Check ID card', claim_help: 'Connect profile', deletion: 'Delete account' };
+
+/** Asks for a clearer photo instead of declining. Resolves to true when it was sent. */
+const askAgain = (r) => dialog({
+  title: `Ask ${r.name} for a new photo`,
+  body: html`<form novalidate><p>The registration stays open. The person sees your message after logging in, and the current photo is deleted.</p>
+    <div class="field"><label for="note">What should they change?</label><textarea id="note" name="note" rows="3" maxlength="300">The name on the card is not readable. Please take the photo in good light, with the whole card in the picture.</textarea></div>
+    <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Ask for a new photo</button></div></form>`,
+  setup: (d, close) => onSubmit($('form', d), async (v) => { await api.admin.askNewCard(r.id, v.note); close(true); toast('The person was asked for a new photo.'); }),
+});
+
+/** Shows the ID card next to what the person entered. Resolves to 'approve', 'ask' or null. */
+async function checkCard(r) {
+  const { image, at, member } = await api.admin.reviewRegistration(r.id);
+  const rows = ['fullName', 'batchNumber', 'session', 'program', 'personalEmail', 'mobile'].filter((f) => member[f]);
+  return dialog({
+    title: `Check the ID card of ${member.fullName}`, wide: true,
+    body: html`<form novalidate><div class="card-check"><img src="${image}" alt="ID card photo sent by ${member.fullName}"><div><h3>Entered at registration</h3><dl class="facts">${rows.map((f) => html`<div><dt>${FIELD[f].label}</dt><dd>${displayValue(f, member[f])}</dd></div>`)}</dl><p class="muted small">Photo sent on ${fmtDate(at)}</p></div></div>
+      <label class="check"><input type="checkbox" name="checked" value="1"><span>I checked the photo. The name and details match, and this person studied PGD-GB.</span></label>
+      <p class="muted small">The photo is deleted when you approve or decline.</p>
+      <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn" data-ask>Ask for a new photo</button><button class="btn btn-primary">Approve member</button></div></form>`,
+    setup: (d, close) => {
+      $('[data-ask]', d).addEventListener('click', () => close('ask'));
+      onSubmit($('form', d), (v) => { if (v.checked) close('approve'); else toast('Confirm that you checked the photo.', 'error'); });
+    },
+  });
+}
+
+export async function requestsTab(el) {
+  let data;
+  const draw = async () => {
+    data = await api.admin.listRequests();
+    const card = (r) => html`<li class="card request"><div class="grow"><span class="tag tag-blue">${TYPE[r.type]}</span><h2>${r.name}</h2>
+      <p class="muted small">${r.batchNumber ? `${batchName(r.batchNumber)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
+      <div class="actions"><button class="btn" data-decline="${r.id}">Decline</button><button class="btn ${r.type === 'deletion' ? 'btn-danger' : 'btn-primary'}" data-approve="${r.id}" ${r.type === 'registration' && !r.hasCard ? html`disabled` : ''}>${APPROVE[r.type]}</button></div></li>`;
+    render(el, html`${data.open.length ? html`<ul class="plain">${data.open.map(card)}</ul>` : empty('No open requests', 'New registrations, claim requests and deletion requests appear here.')}
+      ${data.closed.length ? html`<h2>Handled</h2><div class="card"><ul class="list">${data.closed.map((r) => html`<li class="split"><span>${r.name}<span class="muted small block">${TYPE[r.type]}</span></span><span class="muted small">${r.status}, ${fmtDate(r.closedAt)}</span></li>`)}</ul></div>` : ''}`);
+  };
+  const act = (b, id, yes, extra) => run(b, async () => { await api.admin.resolveRequest(id, yes, extra); toast(yes ? 'Done.' : 'Request declined.'); await draw(); });
+  on(el, 'click', '[data-decline]', async (e, b) => {
+    if (await confirmBox({ title: 'Decline this request?', text: 'A declined registration cannot log in, and its ID card photo is deleted. If you reactivate it later under Members, the person sends a new photo.', action: 'Decline' })) act(b, b.dataset.decline, false);
+  });
+  on(el, 'click', '[data-approve]', async (e, b) => {
+    const r = data.open.find((x) => x.id === b.dataset.approve);
+    if (r.type === 'registration') {
+      const answer = await run(b, () => checkCard(r));
+      if (answer === 'approve') await act(b, r.id, true, { cardChecked: true });
+      if (answer === 'ask' && await askAgain(r)) await run(b, draw);
+      return undefined;
+    }
+    if (r.type === 'deletion') {
+      if (await confirmBox({ title: `Delete the account of ${r.name}?`, text: 'The profile and login are removed permanently.', action: 'Delete permanently', danger: true })) act(b, r.id, true);
+      return undefined;
+    }
+    const memberId = await dialog({
+      title: 'Connect a profile',
+      body: html`<form novalidate><p>Confirm the identity of ${r.name} outside this app first, for example against the certificate and the batch list.</p>
+        <div class="field"><label for="memberId">Unclaimed profile</label><select id="memberId" name="memberId">${options(data.unclaimed.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), data.unclaimed.find((m) => m.fullName === r.name)?.id, 'Choose a profile')}</select></div>
+        <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
+        <p class="small muted">The profile's email becomes ${r.contact}. The member then claims it with a code sent to that address.</p>
+        <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Connect profile</button></div></form>`,
+      setup: (d, close) => onSubmit($('form', d), async (v) => {
+        if (!v.memberId || !v.checked) { toast(v.memberId ? 'Confirm that you checked the identity.' : 'Choose a profile first.', 'error'); return; }
+        close(v.memberId);
+      }),
+    });
+    return memberId ? act(b, r.id, true, { memberId }) : undefined;
+  });
+  await draw();
+}
+
+export async function duplicatesTab(el) {
+  const side = (m, other) => html`<div class="dup-side"><strong>${m.fullName}</strong> ${statusBadge(m.status)}<dl class="mini"><div><dt>ID</dt><dd>${m.memberNo}</dd></div><div><dt>Batch</dt><dd>${m.batchNumber || 'None'}</dd></div><div><dt>Company</dt><dd>${m.company || 'None'}</dd></div><div><dt>Email</dt><dd>${m.email || 'None'}</dd></div><div><dt>Mobile</dt><dd>${m.mobile || 'None'}</dd></div><div><dt>Completion</dt><dd>${m.percent}%</dd></div></dl>
+    <button class="btn btn-sm btn-primary" data-keep="${m.id}" data-drop="${other.id}" data-no="${m.memberNo}" data-other="${other.memberNo}">Keep this one</button></div>`;
+  const draw = async () => {
+    const pairs = await api.admin.duplicates();
+    render(el, pairs.length ? html`<p class="muted">Keeping one record fills its empty fields from the other, then removes the other.</p><ul class="plain">${pairs.map((p) => html`<li class="card"><div class="split"><span class="tag tag-blue">${p.reason}</span><button class="btn btn-sm" data-dismiss="${p.id}">Different people</button></div><div class="dup">${side(p.a, p.b)}${side(p.b, p.a)}</div></li>`)}</ul>`
+      : empty('No possible duplicates', 'Records that share an email, a mobile number, or a similar name in the same batch appear here.'));
+  };
+  on(el, 'click', '[data-keep]', async (e, b) => {
+    if (await confirmBox({ title: 'Merge these records?', text: `${b.dataset.no} is kept and ${b.dataset.other} is removed. This cannot be undone.`, action: 'Merge', danger: true })) {
+      run(b, async () => { await api.admin.mergeMembers(b.dataset.keep, b.dataset.drop); toast('Records merged.'); await draw(); });
+    }
+  });
+  on(el, 'click', '[data-dismiss]', (e, b) => run(b, async () => { await api.admin.dismissDuplicate(b.dataset.dismiss); toast('Marked as different people.'); await draw(); }));
+  await draw();
+}
