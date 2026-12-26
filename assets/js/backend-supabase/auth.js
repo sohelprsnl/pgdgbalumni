@@ -1,0 +1,216 @@
+/**
+ * Login, registration, claiming and passwords with Supabase Auth.
+ * Codes go to the email address. A mobile number works for claiming only after an SMS service is connected.
+ *
+ * A "ticket" is a step that waits for a code. It lives in this page only, together with a session
+ * that is not saved until the step is finished.
+ */
+import { STATUS } from '../config.js';
+import { checkField, clean, isEmail, normEmail, passwordProblem } from '../core/format.js';
+import { AppError, auth, rpc, session, stopOn, toBlob, toSession, upload } from './client.js';
+
+const tickets = new Map();
+const open = (step) => { const id = crypto.randomUUID(); tickets.set(id, step); return id; };
+function step(ticket, ...purposes) {
+  const t = tickets.get(ticket);
+  if (!t || !purposes.includes(t.purpose)) throw new AppError('This step has expired. Start again.', 'expired');
+  return t;
+}
+const verify = async (type, email, code) => {
+  if (!/^\d{6}$/.test(clean(code))) throw new AppError('Enter the 6 digits from the email.', 'wrong_code', { code: 'Enter the 6 digits' });
+  return auth('verify', { type, email, token: clean(code) });
+};
+const updateUser = (token, change) => auth('user', change, { token, method: 'PUT' });
+/** Choosing the password that is already set is fine when a step is repeated. */
+const setPassword = async (token, change) => { try { await updateUser(token, change); } catch (e) { if (e.code !== 'same_password') throw e; } };
+const signOut = (token) => auth('logout?scope=local', undefined, { token }).catch(() => {});
+
+function assertPassword(password, confirm) {
+  const problem = passwordProblem(password) || (password !== confirm ? 'The two passwords do not match' : '');
+  if (problem) throw new AppError(problem, 'invalid', { password: problem });
+}
+
+/* ---------- login ---------- */
+
+/** Saves the session when the account can be used. Finishes a registration that stopped after the email was verified. */
+async function enter(answer, form) {
+  const token = answer.access_token, s = toSession(answer);
+  let profile = await rpc('my_profile', {}, { token });
+  if (profile.status === 'none') {
+    const waiting = form || answer.user.user_metadata?.registration;
+    if (!waiting) {
+      await signOut(token);
+      throw new AppError('This login has no profile yet. Claim your profile, or register.', 'inactive');
+    }
+    await finishRegistration(s, waiting);
+    profile = await rpc('my_profile', {}, { token });
+  }
+  if ([STATUS.DEACTIVATED, STATUS.REJECTED].includes(profile.status)) {
+    await signOut(token);
+    throw new AppError('This account is not active. Contact the administrator.', 'inactive');
+  }
+  session.set(s);
+  return profile;
+}
+
+export async function login(input, password) {
+  const email = normEmail(input);
+  if (!isEmail(email) || !password) throw new AppError('The email or password is not correct.', 'bad_credentials');
+  let answer;
+  try {
+    answer = await auth('token?grant_type=password', { email, password });
+  } catch (e) {
+    if (e.code !== 'email_not_confirmed') throw e;
+    await auth('resend', { type: 'signup', email });
+    return { next: 'verify_email', ticket: open({ purpose: 'signup', email }), email };
+  }
+  await enter(answer);
+  return { next: 'home' };
+}
+
+export async function logout() {
+  const s = session.get();
+  session.clear();
+  if (s) await signOut(s.access_token);
+}
+
+/** For a new account, and for a new address that was chosen while claiming. */
+export async function verifyEmail(ticket, code) {
+  const t = step(ticket, 'signup', 'email_change');
+  t.answer ||= await verify(t.purpose, t.email, code); // a repeated try does not need a second code
+  const { status } = await enter(t.answer, t.form);
+  tickets.delete(ticket);
+  return { status };
+}
+
+export async function resendCode(ticket) {
+  const t = step(ticket, 'signup', 'email_change', 'claim', 'reset');
+  if (t.purpose === 'claim') await auth('otp', { email: t.email, create_user: true });
+  else if (t.purpose === 'reset') await auth('recover', { email: t.email });
+  else await auth('resend', { type: t.purpose, email: t.email });
+  return { ticket };
+}
+
+/* ---------- registration ---------- */
+
+const isCardPhoto = (v) => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 1.5e6;
+const NO_CARD = 'Add a photo of your ID card';
+const sendCard = (s, image, token) => upload('id-cards', `${s.user.id}/card.jpg`, toBlob(image), { token, replace: true });
+
+export async function register(form) {
+  const errors = {}, values = {};
+  for (const [key, field] of [['fullName', 'fullName'], ['email', 'personalEmail'], ['mobile', 'mobile'], ['batchNumber', 'batchNumber']]) {
+    const { value, error } = checkField(field, form[key]);
+    values[key] = value;
+    if (error || !value) errors[key] = error || 'This is required';
+  }
+  const pw = passwordProblem(form.password);
+  if (pw) errors.password = pw;
+  if (form.password !== form.confirm) errors.confirm = 'The two passwords do not match';
+  if (!isCardPhoto(form.idCard)) errors.idCard = NO_CARD;
+  if (!form.consent) errors.consent = 'Please agree before creating an account';
+  stopOn(errors);
+
+  // Kept with the login until the email is verified, so the person can also finish on another day or device.
+  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: values.batchNumber, program: form.program || '' };
+  const user = await auth('signup', { email: values.email, password: form.password, data: { registration } });
+  if (user.identities?.length === 0) throw new AppError('An account already uses this email. Log in, or use “Forgot your password?”.', 'duplicate', { email: 'Already in use' });
+  return { ticket: open({ purpose: 'signup', email: values.email, form: { ...registration, idCard: form.idCard, password: form.password } }), email: values.email };
+}
+
+async function finishRegistration(s, form) {
+  const token = s.access_token;
+  // Someone who registered twice before verifying gets what they typed last.
+  if (form.password) await setPassword(token, { password: form.password });
+  if (form.idCard) await sendCard(s, form.idCard, token);
+  try {
+    await rpc('register_profile', { p_name: form.fullName, p_mobile: form.mobile, p_batch: String(form.batchNumber), p_program: form.program || null }, { token });
+  } catch (e) {
+    if (e.code !== 'duplicate') throw e;
+    await rpc('claim_profile', {}, { token }); // the verified email belongs to a record that is waiting: it is the same person
+  }
+  await updateUser(token, { data: { registration: null } }).catch(() => {});
+}
+
+/** For someone who waits for approval: sends the photo, or replaces it with a clearer one. */
+export async function submitIdCard(image) {
+  if (!isCardPhoto(image)) stopOn({ idCard: NO_CARD });
+  const s = session.get();
+  if (!s) throw new AppError('Your session has ended. Please log in again.', 'unauthenticated');
+  await sendCard(s, image);
+}
+
+/* ---------- claiming an existing profile ---------- */
+
+export async function startClaim(identifier) {
+  const email = normEmail(identifier);
+  if (!String(identifier).includes('@')) throw new AppError('Codes by SMS are not available yet. Enter your email address, or ask an administrator for help below.');
+  if (!isEmail(email)) throw new AppError('Enter a complete email address.');
+  await auth('otp', { email, create_user: true });
+  return { ticket: open({ purpose: 'claim', email }), to: email };
+}
+
+export async function verifyClaim(ticket, code) {
+  const t = step(ticket, 'claim');
+  t.answer ||= await verify('email', t.email, code);
+  const found = await rpc('claim_preview', {}, { token: t.answer.access_token });
+  return { ...found, email: t.email };
+}
+
+export async function completeClaim(ticket, { email, password, confirm }) {
+  const t = step(ticket, 'claim'), token = t.answer?.access_token, wanted = normEmail(email);
+  if (!token) throw new AppError('This step has expired. Start the claim again.', 'expired');
+  if (!isEmail(wanted)) stopOn({ email: 'Enter a valid email address' });
+  assertPassword(password, confirm);
+  await setPassword(token, { password });
+  if (wanted !== t.email) await updateUser(token, { email: wanted }); // sends a code to the new address
+  await rpc('claim_profile', {}, { token });
+  session.set(toSession(t.answer));
+  tickets.delete(ticket);
+  return wanted === t.email ? { next: 'home' } : { next: 'verify_email', email: wanted, ticket: open({ purpose: 'email_change', email: wanted }) };
+}
+
+export async function requestClaimHelp({ name, batchNumber, contact, message }) {
+  const errors = {}, email = normEmail(contact);
+  if (clean(name).length < 2) errors.name = 'Enter your full name';
+  if (!isEmail(email)) errors.contact = 'Enter an email address where we can reach you';
+  stopOn(errors);
+  await rpc('ask_claim_help', { p_name: clean(name), p_batch: String(batchNumber || ''), p_contact: email, p_message: clean(message) }, { token: null });
+}
+
+/* ---------- passwords ---------- */
+
+export async function startReset(input) {
+  const email = normEmail(input);
+  if (!isEmail(email)) throw new AppError('Enter a valid email address.');
+  await auth('recover', { email });
+  return { ticket: open({ purpose: 'reset', email }), to: email };
+}
+
+export async function completeReset(ticket, { code, password, confirm }) {
+  assertPassword(password, confirm);
+  const t = step(ticket, 'reset');
+  t.answer ||= await verify('recovery', t.email, code);
+  await setPassword(t.answer.access_token, { password });
+  await auth('logout?scope=global', undefined, { token: t.answer.access_token }).catch(() => {}); // whoever knew the old password is out
+  tickets.delete(ticket);
+}
+
+export async function changePassword({ current, password, confirm }) {
+  const s = session.get();
+  if (!s) throw new AppError('Your session has ended. Please log in again.', 'unauthenticated');
+  let answer;
+  try {
+    answer = await auth('token?grant_type=password', { email: s.user.email, password: current });
+  } catch (e) {
+    if (e.code === 'bad_credentials') throw new AppError('Your current password is not correct.', 'invalid', { current: 'Not correct' });
+    throw e;
+  }
+  assertPassword(password, confirm);
+  await updateUser(answer.access_token, { password });
+  session.set(toSession(answer));
+  await auth('logout?scope=others', undefined, { token: answer.access_token }).catch(() => {});
+}
+
+/** Lists needed by the public registration form. Holds no member data. */
+export const publicOptions = () => rpc('public_options', {}, { token: null });
