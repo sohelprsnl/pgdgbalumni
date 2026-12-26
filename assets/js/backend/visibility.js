@@ -1,0 +1,75 @@
+/**
+ * Reciprocal, field-level visibility.
+ *
+ * A viewer sees a category of another member's profile only when ALL hold:
+ *   1. the viewer is a verified, active member
+ *   2. the other member is verified and active (listed)
+ *   3. the other member has completed the category and shares it
+ *   4. the viewer has completed the same category and shares it too
+ *   5. for sensitive categories, "shares" also needs a recorded consent, on both sides
+ * The name is always visible between verified members. Members always see their own data.
+ *
+ * Everything members see passes through project(). Hidden values are left out of
+ * the result entirely: they are not blanked in the UI after the fact.
+ * supabase/migrations implements the same rule in SQL for production.
+ */
+import { STATUS } from '../config.js';
+import { CATEGORIES, CATEGORY, isFilled, completion } from '../core/fields.js';
+
+export const isListed = (m) => m?.status === STATUS.VERIFIED;
+
+export const hasCompleted = (member, key) => CATEGORY[key].fields.some((f) => isFilled(member[f]));
+
+export function shares(member, key) {
+  const cat = CATEGORY[key];
+  if (member.visibility?.[key] !== true) return false;
+  if (cat.sensitive && !member.consents?.[key]) return false;
+  return hasCompleted(member, key);
+}
+
+export function canView(viewer, target, key) {
+  if (viewer.id === target.id) return true;
+  return isListed(viewer) && isListed(target) && shares(target, key) && shares(viewer, key);
+}
+
+/** The only shape in which one member's data reaches another member. */
+export function project(viewer, target) {
+  const view = {
+    id: target.id,
+    fullName: target.fullName,
+    isSelf: viewer.id === target.id,
+    visible: [],
+    /** Coarse band only. The exact figure would hint at which hidden fields exist. */
+    completionBand: completion(target).percent >= 80 ? 'complete' : 'partial',
+  };
+  for (const cat of CATEGORIES) {
+    if (!canView(viewer, target, cat.key)) continue;
+    view.visible.push(cat.key);
+    for (const f of cat.fields) if (isFilled(target[f])) view[f] = target[f];
+  }
+  if (view.whatsapp && target.whatsappStatus) view.whatsappStatus = target.whatsappStatus; // only together with the number
+  return view;
+}
+
+/**
+ * LOCAL CHECK ONLY. Every value of a record, for the administrator who compares the
+ * app with the original workbooks. Used only when the state is a local data set.
+ */
+export function openView(viewer, target) {
+  const all = { ...target, visible: CATEGORIES.map((c) => c.key) };
+  const view = { ...project(viewer, target), visible: all.visible };
+  for (const f of CATEGORIES.flatMap((c) => c.fields)) if (isFilled(target[f])) view[f] = target[f];
+  if (target.whatsappStatus) view.whatsappStatus = target.whatsappStatus;
+  return view;
+}
+
+/** Categories the viewer could unlock by completing and sharing their own. */
+export function lockedFor(viewer) {
+  return CATEGORIES.filter((c) => !shares(viewer, c.key)).map((c) => ({
+    key: c.key,
+    label: c.label,
+    reason: hasCompleted(viewer, c.key) ? 'not_shared' : 'not_completed',
+  }));
+}
+
+export const defaultVisibility = () => Object.fromEntries(CATEGORIES.map((c) => [c.key, c.on]));
