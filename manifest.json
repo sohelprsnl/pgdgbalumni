@@ -1,0 +1,21 @@
+{
+  "name": "PGD-GB IBA-DU Alumni Network",
+  "short_name": "PGD-GB Alumni",
+  "description": "The alumni directory of the Post Graduate Diploma in Garment Business (PGD-GB), IBA, University of Dhaka.",
+  "lang": "en",
+  "start_url": "./dashboard.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#142D50",
+  "categories": ["business", "social", "education"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Directory", "url": "./directory.html", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "My profile", "url": "./profile.html", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
