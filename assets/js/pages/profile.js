@@ -1,0 +1,117 @@
+import { api } from '../api.js';
+import { $, $$, html, on, render } from '../core/html.js';
+import { CATEGORIES, FIELD, FIELDS, SECTIONS, SECTION_TITLE } from '../core/fields.js';
+import { batchName, displayValue, inline, safeUrl } from '../core/format.js';
+import { preparePhoto } from '../core/image.js';
+import { waStatus } from '../core/whatsapp.js';
+import { applyWidths, avatar, confirmBox, empty, fieldInput, headline, linkWhatsApp, meter, onSubmit, run, toast, waButton } from '../ui/components.js';
+import { programDefault } from '../ui/batch.js';
+import { collect, educationItem, historyPlaceholder, jobItem, mountHistory } from '../ui/history.js';
+import { icon } from '../ui/icons.js';
+import { enableAdd } from '../ui/lists.js';
+import { mountShell, pageHead } from '../ui/shell.js';
+
+const params = new URLSearchParams(location.search);
+const shell = await mountShell({ active: params.get('id') ? 'directory' : 'profile', title: 'Profile', allowPending: true });
+if (shell) {
+  const id = params.get('id') || shell.me.member.id;
+  if (id === shell.me.member.id && params.get('edit')) await edit(shell);
+  else await show(shell, id);
+}
+
+function value(name, v) {
+  const f = FIELD[name];
+  if (f.type === 'url') { const u = safeUrl(v); return u ? html`<a href="${u}" target="_blank" rel="noopener noreferrer">${u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>` : v; }
+  if (f.type === 'email') return html`<a href="mailto:${v}">${v.split(/(?=[@.])/).map((part) => html`${part}<wbr>`)}</a>`; // a long address breaks before @ or a dot
+  if (f.type === 'tel') return html`<a href="tel:${v}">${v}</a>`;
+  if (Array.isArray(v)) return html`<span class="tags">${v.map((t) => html`<span class="tag">${t}</span>`)}</span>`;
+  return displayValue(name, v);
+}
+
+async function show({ me, main }, id) {
+  let data;
+  try {
+    data = await api.members.profile(id);
+  } catch (e) {
+    render(main, empty('Profile not available', e.message, html`<a class="btn" href="directory.html">Back to the directory</a>`, true));
+    return;
+  }
+  const { view, locked, careerStage } = data;
+  const lockedKeys = new Map(locked.map((l) => [l.key, l]));
+  const section = (name) => {
+    const cats = CATEGORIES.filter((c) => c.group === name && c.key !== 'photo');
+    const jobs = name === 'Professional' ? [...(view.company || view.designation || view.position ? [{ ...view, start: view.joiningDate, current: true }] : []), ...(view.moreJobs || [])] : [];
+    const degrees = name === 'Education' ? view.education || [] : [];
+    // These appear inside the list of jobs or as the total above it.
+    const inList = ['education', 'moreJobs', 'previousCompany', 'previousDesignation', 'joiningDate', 'experienceYears', ...(jobs.length ? ['company', 'designation', 'position', 'department', 'employmentType'] : [])];
+    const rows = cats.flatMap((c) => c.fields).filter((f) => view[f] !== undefined && !inList.includes(f)).map((f) => html`<div ${['email', 'url', 'textarea', 'tags'].includes(FIELD[f].type) ? html`class="wide"` : ''}><dt>${FIELD[f].label}</dt><dd>${value(f, view[f])}${f === 'whatsapp' ? html` <span class="tag">${waStatus(view)}</span>` : ''}</dd></div>`);
+    // "Not shared" covers both hidden and empty, so it never tells the viewer which one it is.
+    const hidden = view.isSelf ? [] : cats.filter((c) => !view.visible.includes(c.key));
+    const mine = hidden.filter((c) => lockedKeys.has(c.key)), theirs = hidden.filter((c) => !lockedKeys.has(c.key));
+    const total = name === 'Professional' && view.experienceYears !== undefined;
+    return html`<section class="card ${name === 'Professional' ? 'field-wide' : ''}"><h2>${SECTION_TITLE[name]}</h2>
+      ${total ? html`<div class="total"><strong>Total experience: ${displayValue('experienceYears', view.experienceYears)}</strong></div>` : ''}
+      ${jobs.length ? html`<ul class="entries">${jobs.map(jobItem)}</ul>` : ''}${degrees.length ? html`<ul class="entries">${degrees.map(educationItem)}</ul>` : ''}
+      ${rows.length ? html`<dl class="facts">${rows}</dl>` : jobs.length || degrees.length || total ? '' : html`<p class="muted">${view.isSelf ? 'Nothing added yet.' : 'Nothing to show here.'}</p>`}
+      ${theirs.length ? html`<p class="small muted">${icon('eye')} Not shared: ${theirs.map((c) => inline(c.label)).join(', ')}</p>` : ''}
+      ${mine.length ? html`<p class="small muted">${icon('lock')} You don't share yours: ${mine.map((c) => inline(c.label)).join(', ')}. <a href="settings.html#visibility">Change this</a></p>` : ''}</section>`;
+  };
+  render(main, html`
+    <section class="card profile-head">${avatar(view, 'xl')}<div class="grow"><h1>${view.fullName}</h1>
+      ${headline(view) ? html`<p>${headline(view)}</p>` : ''}
+      <p class="member-meta">${view.batchNumber ? html`<span class="tag tag-blue">${batchName(view.batchNumber)}</span>` : ''}${careerStage ? html`<span class="tag">${careerStage.replace(/s$/, '').replace('Professional', 'professional')}</span>` : ''}${view.city ? html`<span class="muted small">${icon('pin')} ${[view.city, view.country].filter(Boolean).join(', ')}</span>` : ''}</p></div>
+      ${view.isSelf ? html`<div class="actions"><a class="btn btn-primary" href="profile.html?edit=1">${icon('edit')} Edit profile</a><a class="btn" href="settings.html#visibility">${icon('eye')} Visibility</a></div>` : html`<div class="actions">${waButton(view, 'Message on WhatsApp')}</div>`}</section>
+    ${view.isSelf ? html`<section class="card"><div class="split"><strong>Profile completion</strong><strong>${me.completion.percent}%</strong></div>${meter(me.completion.percent, 'Profile completion')}
+      ${me.completion.missing.length ? html`<p class="small muted">Still missing: ${me.completion.missing.join(', ')}</p>` : ''}<p class="small muted">This is your own view. Others see only what you share. Member ID ${me.member.memberNo}</p></section>` : ''}
+    <div class="grid-2">${SECTIONS.map(section)}</div>`);
+  applyWidths(main);
+}
+
+async function edit({ me, main }) {
+  const lists = await api.members.formOptions();
+  const m = me.member;
+  let photo = m.photo || '', dirty = false;
+  const input = (f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists);
+  const readonly = (f) => html`<div><dt>${f.label}</dt><dd>${displayValue(f.name, m[f.name]) || 'Not set'}</dd></div>`;
+
+  render(main, html`${pageHead('Edit profile', 'Fill in what you like. What others see is set separately in Settings.')}
+    <form novalidate class="edit-form">
+      ${SECTIONS.map((s) => html`<section class="card"><h2>${SECTION_TITLE[s]}</h2>
+        ${{ Professional: historyPlaceholder('jobs'), Education: html`<p class="hint">Your degrees apart from PGD-GB, for example BSc or MSc. Leave this out if you prefer.</p>${historyPlaceholder('education')}` }[s] || ''}
+        ${s === 'Personal' ? html`<div class="photo-edit"><span id="photo-preview"></span><div><label class="btn btn-sm file-btn">${icon('camera')} Choose picture<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"></label>
+          <button type="button" class="btn btn-sm" data-remove-photo>Remove</button><p class="hint">JPG, PNG or WebP, up to 5 MB. It is cropped to a square, and saved when you save the profile.</p></div></div>` : ''}
+        ${s === 'Academic' ? html`<dl class="facts">${FIELDS.filter((f) => f.name === 'batchNumber' || f.fromBatch).map(readonly)}</dl><p class="hint">These come from your batch and are the same for everyone in it. Ask an administrator if something is wrong.</p>` : ''}
+        <div class="form-grid">${FIELDS.filter((f) => f.section === s && !f.fromBatch && !f.derived && !['photo', 'batchNumber', 'jobs', 'education'].includes(f.name)).map(input)}</div></section>`)}
+      <div class="save-bar"><a class="btn" href="profile.html">Cancel</a><button class="btn btn-primary">Save profile</button></div>
+    </form>`);
+
+  const preview = () => { render($('#photo-preview'), avatar({ fullName: m.fullName, photo }, 'xl')); $('[data-remove-photo]').hidden = !photo; };
+  preview();
+  $('#photo-file').addEventListener('change', (e) => run(null, async () => {
+    const [file] = e.target.files;
+    e.target.value = '';
+    if (!file) return;
+    photo = await preparePhoto(file);
+    dirty = true;
+    preview();
+  }));
+  on(main, 'click', '[data-remove-photo]', () => { photo = ''; dirty = true; preview(); });
+  const form = $('form.edit-form', main);
+  programDefault(form, lists.batchInfo.find((b) => b.number === m.batchNumber));
+  mountHistory(form, m, lists);
+  linkWhatsApp(form);
+  enableAdd(form, lists);
+  form.addEventListener('input', () => { dirty = true; });
+  window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+  $$('.save-bar a', main).forEach((a) => a.addEventListener('click', async (e) => {
+    if (!dirty) return;
+    e.preventDefault();
+    if (await confirmBox({ title: 'Leave without saving?', text: 'Your changes will be lost.', action: 'Leave', danger: true })) { dirty = false; location.href = a.href; }
+  }));
+  onSubmit(form, async (v) => {
+    await api.members.updateMe({ ...collect(v), photo });
+    dirty = false;
+    toast('Profile saved.');
+    location.href = 'profile.html';
+  });
+}
