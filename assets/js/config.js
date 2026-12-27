@@ -8,7 +8,7 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.5.0',
+  version: '1.6.1',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -97,13 +97,20 @@ export const LIMITS = Object.freeze({
   loginAttempts: 5,
   loginLockMinutes: 5,
   imageMaxBytes: 5 * 1024 * 1024,
-  imageSizePx: 320,
+  /** Passport size, 35 x 45 mm at 300 dots per inch. Every profile picture is saved at exactly this size. */
+  photoWidthPx: 413,
+  photoHeightPx: 531,
+  imageStoredBytes: 60 * 1024,
   idCardMaxBytes: 15 * 1024 * 1024,
   idCardSizePx: 1200,
   idCardMinPx: 300,
+  idCardStoredBytes: 250 * 1024,
   photoMaxBytes: 25 * 1024 * 1024,
   photoStoredBytes: 2 * 1024 * 1024,
   photoSizePx: 1600,
+  /** Photos are saved below these sizes, so the storage and the monthly traffic last. `photoSmallPx` is for lists of photos. */
+  photoAimBytes: 400 * 1024,
+  photoSmallPx: 480,
   photoMinPx: 480,
   photosPerRequest: 10,
   openPhotoRequests: 3,
