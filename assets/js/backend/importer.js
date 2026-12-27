@@ -1,6 +1,7 @@
 /** CSV import rules: column matching, row checks and duplicate detection. Pure functions. */
 import { FIELDS, isFilled } from '../core/fields.js';
-import { checkField, lower } from '../core/format.js';
+import { STATUS } from '../config.js';
+import { checkField, lower, studentKey } from '../core/format.js';
 import { nearNames, plainKey } from '../core/names.js';
 import { LIST_LABEL, mainName, names as listed } from '../backend-supabase/shared.js';
 
@@ -102,6 +103,19 @@ export function analyse(records, state) {
     if (status !== 'error') remember(values, `row ${i + 1} of this file`);
     return { row: i + 1, values, errors, warnings, duplicate, status };
   });
+}
+
+/** Records that may belong to a person who registers, the likeliest first. `batch` is the one the person typed. */
+export function possibleMatches(state, m, batch) {
+  const phones = [m.mobile, m.whatsapp].filter(Boolean), id = studentKey(m.rollNumber);
+  return state.members.filter((x) => x.id !== m.id && !x.system && ![STATUS.REJECTED, STATUS.PENDING_EMAIL].includes(x.status)).map((x) => {
+    const same = nameSimilarity(x.fullName, m.fullName), inBatch = !!batch && x.batchNumber === batch, reasons = [];
+    if (id && studentKey(x.rollNumber) === id) reasons.push('Same Student ID');
+    if (phones.some((p) => p === x.mobile || p === x.whatsapp)) reasons.push('Same mobile number');
+    if (same === 1) reasons.push(inBatch ? 'Same name and batch' : 'Same name');
+    else if (same >= NAME_MATCH && inBatch) reasons.push('Similar name, same batch');
+    return { member: x, reasons, weight: reasons.length * 2 + same };
+  }).filter((x) => x.reasons.length).sort((a, b) => b.weight - a.weight).slice(0, 5);
 }
 
 /** Pairs of existing records that may be the same person. */
