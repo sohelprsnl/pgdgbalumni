@@ -29,13 +29,16 @@ export function headline(v) {
   return v.designation || v.company || '';
 }
 
+/** Only a Main Admin receives such profiles. */
+export const claimTag = (v) => (v.unclaimed ? html` <span class="tag">Not claimed yet</span>` : '');
+
 export function memberCard(v) {
   const place = [v.city, v.country].filter(Boolean).join(', ');
   const chat = waButton(v);
   return html`<div class="member-cell ${chat ? 'has-chat' : ''}"><a class="card member-card" href="${profileHref(v.id)}">
     ${avatar(v, 'lg')}
     <span class="member-main">
-      <strong class="member-name">${v.fullName}${v.isSelf ? html` <span class="tag">You</span>` : ''}</strong>
+      <strong class="member-name">${v.fullName}${v.isSelf ? html` <span class="tag">You</span>` : ''}${claimTag(v)}</strong>
       ${headline(v) ? html`<span class="member-line">${headline(v)}</span>` : ''}
       <span class="member-meta">
         ${v.batchNumber ? html`<span>${batchName(v.batchNumber)}</span>` : ''}

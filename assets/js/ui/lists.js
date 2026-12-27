@@ -50,10 +50,9 @@ export async function askNewOption(title, kinds, typed = '') {
 
 /** Makes "+ Add new…" work in every menu of a form that has data-list, and suggests names in its text fields. */
 export function enableAdd(form, lists) {
-  const LABEL = { position: 'position or role', institute: 'institute' };
   const { set } = mountSuggest(form, lists, async (input, typed) => {
     const kind = input.dataset.suggest, industry = form.elements[input.name.replace(/\w+$/, 'industry')]?.value;
-    const r = await askNewOption(LABEL[kind] || kind, [[kind, kind]], typed);
+    const r = await askNewOption(kind, [[kind, kind]], typed);
     if (!r) return;
     if (!lists.shared[kind].includes(r.value)) lists.shared[kind].push(r.value);
     if (kind === 'department' && r.added && industry) (lists.departmentIndustries ||= {})[r.value] = [industry]; // the server learns it when the job is saved

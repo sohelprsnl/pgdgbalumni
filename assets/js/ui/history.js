@@ -1,6 +1,6 @@
 /** Work history and education: the display and the repeatable form blocks. */
 import { $, $$, html, on, render } from '../core/html.js';
-import { LEVELS, RESULT_CHOICES, RESULT_RANGE, RESULT_TYPES, clearName, groupsFor, isSchool, levelOf, likelyResult, roleFor, subjectsFor } from '../core/choices.js';
+import { LEVELS, RESULT_CHOICES, RESULT_RANGE, RESULT_TYPES, clearName, groupsFor, isSchool, levelOf, likelyResult, subjectsFor } from '../core/choices.js';
 import { EMPLOYMENT_TYPES } from '../core/fields.js';
 import { boardText, fmtDuration, jobMonths, jobPeriod, parseMonth, resultText, totalMonths } from '../core/history.js';
 import { addableOptions, listSelect, options } from './components.js';
@@ -15,11 +15,10 @@ const YEARS = Array.from({ length: new Date().getFullYear() - 1959 }, (_, i) => 
 /** Shows only the parts that are present, because the rest may be hidden from this viewer. */
 export function jobItem(j) {
   const months = jobMonths(j);
-  const title = j.designation || j.position || j.company;
+  const title = j.designation || j.company;
   const under = [title !== j.company && j.company, j.employmentType].filter(Boolean).join(', ');
-  const role = [title !== j.position && j.position, j.department].filter(Boolean).join(', ');
   const period = [jobPeriod(j), months ? fmtDuration(months) : ''].filter(Boolean).join(', ');
-  return html`<li class="entry"><span class="entry-icon">${icon('building')}</span><div><strong>${title}</strong>${under ? html`<span class="block">${under}</span>` : ''}${role ? html`<span class="block">${role}</span>` : ''}${period ? html`<span class="muted small block">${period}</span>` : ''}</div></li>`;
+  return html`<li class="entry"><span class="entry-icon">${icon('building')}</span><div><strong>${title}</strong>${under ? html`<span class="block">${under}</span>` : ''}${j.department ? html`<span class="block">${j.department}</span>` : ''}${period ? html`<span class="muted small block">${period}</span>` : ''}</div></li>`;
 }
 
 export const educationItem = (e) => {
@@ -40,8 +39,7 @@ const jobBlock = (j, i, lists) => html`<div class="entry-form" data-entry="${i}"
   <div class="split"><strong>${j.company || `Job ${i + 1}`}</strong><button type="button" class="btn btn-sm btn-danger-text" data-remove="${i}">${icon('trash')} Remove</button></div>
   <div class="form-grid">
     ${input(`jobs.${i}.company`, 'Company name', j.company, html`maxlength="100" data-suggest="company" autocomplete="off"`)}
-    ${input(`jobs.${i}.designation`, 'Designation', j.designation, html`maxlength="100" data-suggest="designation" autocomplete="off"`, 'Your exact title, as on your card. Example: Senior Merchandiser')}
-    ${input(`jobs.${i}.position`, 'Position or role', j.position, html`maxlength="100" data-suggest="position" data-open autocomplete="off"`, 'The kind of work you do. Example: Merchandiser')}
+    ${input(`jobs.${i}.designation`, 'Designation', j.designation, html`maxlength="100" data-suggest="designation" data-open autocomplete="off"`, 'Your title, as on your card. Example: Senior Merchandiser')}
     ${field(`jobs.${i}.industry`, 'Industry', listSelect('industry', 'Industry', j.industry, lists, html`id="jobs.${i}.industry" name="jobs.${i}.industry"`), '', 'Choose it first to see its departments on top.')}
     ${input(`jobs.${i}.department`, 'Department', j.department, html`maxlength="100" data-suggest="department" data-open autocomplete="off"`)}
     ${field(`jobs.${i}.employmentType`, 'Employment type', html`<select id="jobs.${i}.employmentType" name="jobs.${i}.employmentType">${options(EMPLOYMENT_TYPES, j.employmentType, 'Not specified')}</select>`)}
@@ -173,16 +171,6 @@ export function mountHistory(form, member, lists) {
   });
   on(form, 'change', '[name^="jobs."]', (e, el) => {
     if (el.name.endsWith('.current')) { sync('jobs'); draw('jobs'); form.elements[el.name].focus(); } else total();
-  });
-  // After a job title: propose the role that goes with it. The person decides.
-  form.addEventListener('focusout', (e) => {
-    if (!/^jobs\.\d+\.designation$/.test(e.target.name || '')) return;
-    const role = form.elements[e.target.name.replace('designation', 'position')], name = roleFor(e.target.value), hit = name && clearName('position', lists.shared.position, lists.aliases?.position, name);
-    $('.suggest-note', role.closest('.field'))?.remove();
-    if (!hit || role.value.trim()) return;
-    const p = Object.assign(document.createElement('p'), { className: 'hint suggest-note' });
-    render(p, html`<button type="button" class="btn btn-sm" data-use-name="${hit}">Use ${hit}</button>`);
-    role.after(p);
   });
 
   const blockOf = (el) => el.closest('[data-history="education"] [data-entry]');

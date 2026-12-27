@@ -5,7 +5,7 @@
  * data-many when it holds several names with commas between them. The list opens after two letters.
  * With data-open the whole list opens at once, under headings, with "+ Add new…" at the end.
  */
-import { clearName, degreeGroups, departmentGroups, instituteGroups, roleGroups, searchNames, subjectGroups } from '../core/choices.js';
+import { clearName, degreeGroups, departmentGroups, designationGroups, instituteGroups, searchNames, subjectGroups } from '../core/choices.js';
 import { $, $$, html, render } from '../core/html.js';
 import { nearNames, plainKey, suggest } from '../core/names.js';
 import { SHORT } from '../core/universities.js';
@@ -14,7 +14,7 @@ let count = 0;
 /** Another field of the same job or degree, for example its industry. */
 const beside = (el, name) => el.form?.elements[el.name.replace(/\w+$/, name)]?.value || '';
 const GROUPS = {
-  department: (lists, el) => departmentGroups(lists, beside(el, 'industry')), position: roleGroups, institute: instituteGroups, subject: subjectGroups,
+  department: (lists, el) => departmentGroups(lists, beside(el, 'industry')), designation: designationGroups, institute: instituteGroups, subject: subjectGroups,
   degree: (lists, el) => degreeGroups(lists, beside(el, 'level')),
 };
 const NEW = Symbol('add');
