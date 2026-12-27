@@ -96,6 +96,10 @@ input:disabled, select:disabled { background: var(--grey); color: var(--muted); 
 .suggest { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; max-height: 264px; margin: 2px 0 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid #b8c4d6; border-radius: var(--radius-sm); background: var(--white); box-shadow: 0 8px 24px rgb(20 45 80 / 0.18); }
 .suggest li { padding: 10px; border-radius: 3px; cursor: pointer; overflow-wrap: anywhere; }
 .suggest li:hover, .suggest li[aria-selected="true"] { background: var(--blue-soft); color: var(--blue-dark); }
+.suggest .suggest-head { padding: 10px 10px 4px; background: none; color: var(--muted); font-size: 0.8125rem; font-weight: 600; cursor: default; }
+.suggest .suggest-add { position: sticky; bottom: -4px; border-top: 1px solid var(--line); background: var(--white); color: var(--blue-dark); font-weight: 600; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 14px; }
+input[readonly] { background: var(--grey) !important; }
 .suggest-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .suggest-note .btn { white-space: normal; text-align: left; }
 .name-groups { display: grid; gap: 14px; }
