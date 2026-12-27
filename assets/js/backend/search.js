@@ -5,7 +5,7 @@
  */
 import { batchKey, batchName, batchParts, compareBatch, compareName, fold, lower } from '../core/format.js';
 import { isFilled } from '../core/fields.js';
-import { plainKey } from '../core/names.js';
+import { plainKey, titleHas } from '../core/names.js';
 
 export const CAREER_STAGES = [
   'Fresh Graduates', 'Entry-Level Professionals', 'Mid-Level Professionals',
@@ -24,11 +24,11 @@ export function careerStage(view, limits) {
   return CAREER_STAGES[3];
 }
 
-const TEXT_FIELDS = ['fullName', 'company', 'designation', 'position', 'industry', 'city', 'country', 'skills', 'program', 'rollNumber', 'officeLocation', 'helpOffer', 'helpWanted'];
+const TEXT_FIELDS = ['fullName', 'company', 'designation', 'industry', 'city', 'country', 'skills', 'program', 'rollNumber', 'officeLocation', 'helpOffer', 'helpWanted'];
 
 function haystack(v) {
   const parts = TEXT_FIELDS.map((f) => v[f]).flat().filter(isFilled);
-  for (const j of v.moreJobs || []) parts.push(j.company, j.designation, j.position);
+  for (const j of v.moreJobs || []) parts.push(j.company, j.designation);
   for (const c of [v.company, ...(v.moreJobs || []).map((j) => j.company)]) if (c) parts.push(plainKey(c)); // "hameem" finds Ha-Meem Group
   if (isFilled(v.batchNumber)) parts.push(`batch ${v.batchNumber}`, batchName(v.batchNumber));
   return fold(parts.join(' \n '));
@@ -57,8 +57,7 @@ export function searchViews(views, filters = {}, limits) {
   if (filters.program) list = list.filter((v) => same(v.program, filters.program));
   if (filters.batch) list = list.filter((v) => v.batchNumber === batchKey(filters.batch));
   if (filters.company) list = list.filter((v) => same(v.company, filters.company));
-  if (filters.designation) list = list.filter((v) => same(v.designation, filters.designation));
-  if (filters.position) list = list.filter((v) => same(v.position, filters.position));
+  if (filters.designation) list = list.filter((v) => isFilled(v.designation) && titleHas(v.designation, filters.designation)); // Merchandiser also finds Senior Merchandiser
   if (filters.department) list = list.filter((v) => same(v.department, filters.department));
   if (filters.industry) list = list.filter((v) => same(v.industry, filters.industry));
   if (filters.location) list = list.filter((v) => same(v.city, filters.location) || same(v.country, filters.location));

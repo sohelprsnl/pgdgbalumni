@@ -10,6 +10,10 @@
  *   6. a category that needs another one (age needs the birth year) shows only while both are shared
  * The name is always visible between verified members. Members always see their own data.
  *
+ * A Main Admin (`main`) keeps the overview: the categories that are on at first and not sensitive need not be shared
+ * by the Main Admin (4), and profiles that nobody has claimed are listed with exactly these categories. Contact
+ * details and other sensitive ones follow the rule above, and stay in the Admin panel for unclaimed profiles.
+ *
  * Everything members see passes through project(). Hidden values are left out of
  * the result entirely: they are not blanked in the UI after the fact.
  * supabase/migrations implements the same rule in SQL for production.
@@ -30,13 +34,18 @@ export function shares(member, key) {
   return hasCompleted(member, key);
 }
 
-export function canView(viewer, target, key) {
+const isOrdinary = (key) => CATEGORY[key].on && !CATEGORY[key].sensitive;
+const opens = (viewer, key, main) => shares(viewer, key) || (main && isOrdinary(key));
+
+export function canView(viewer, target, key, main = false) {
   if (viewer.id === target.id) return true;
-  return isListed(viewer) && isListed(target) && shares(target, key) && shares(viewer, key);
+  if (!isListed(viewer)) return false;
+  if (main && target.status === STATUS.UNCLAIMED) return isOrdinary(key) && hasCompleted(target, key);
+  return isListed(target) && shares(target, key) && opens(viewer, key, main);
 }
 
 /** The only shape in which one member's data reaches another member. */
-export function project(viewer, target) {
+export function project(viewer, target, main = false) {
   const view = {
     id: target.id,
     fullName: target.fullName,
@@ -44,9 +53,10 @@ export function project(viewer, target) {
     visible: [],
     /** Coarse band only. The exact figure would hint at which hidden fields exist. */
     completionBand: completion(target).percent >= 80 ? 'complete' : 'partial',
+    ...(target.status === STATUS.UNCLAIMED ? { unclaimed: true } : {}),
   };
   for (const cat of CATEGORIES) {
-    if (!canView(viewer, target, cat.key)) continue;
+    if (!canView(viewer, target, cat.key, main)) continue;
     view.visible.push(cat.key);
     for (const f of cat.fields) if (isFilled(target[f])) view[f] = target[f];
   }
@@ -68,8 +78,8 @@ export function openView(viewer, target) {
 }
 
 /** Categories the viewer could unlock by completing and sharing their own. */
-export function lockedFor(viewer) {
-  return CATEGORIES.filter((c) => !shares(viewer, c.key)).map((c) => ({
+export function lockedFor(viewer, main = false) {
+  return CATEGORIES.filter((c) => !opens(viewer, c.key, main)).map((c) => ({
     key: c.key,
     label: c.label,
     reason: hasCompleted(viewer, c.key) ? 'not_shared' : 'not_completed',

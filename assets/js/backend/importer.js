@@ -17,9 +17,7 @@ export function guessMapping(headers) {
     return f?.name || '';
   };
   const exact = headers.map((h) => pick((f) => key(f.label) === key(h) || key(f.name) === key(h)));
-  const map = headers.map((h, i) => exact[i] || pick((f) => f.aliases.some((a) => key(a) === key(h))));
-  // A sheet with only a "Position" column means the job title.
-  return map.includes('designation') ? map : map.map((n) => (n === 'position' ? 'designation' : n));
+  return headers.map((h, i) => exact[i] || pick((f) => f.aliases.some((a) => key(a) === key(h))));
 }
 
 /** Similarity of two names from 0 to 1, ignoring case and word order. */
@@ -40,7 +38,7 @@ export function nameSimilarity(a, b) {
 
 export const NAME_MATCH = 0.86;
 
-const LIST_OF = { company: 'company', previousCompany: 'company', designation: 'designation', previousDesignation: 'designation', position: 'position', department: 'department', city: 'city', country: 'country', officeLocation: 'office' };
+const LIST_OF = { company: 'company', previousCompany: 'company', designation: 'designation', previousDesignation: 'designation', department: 'department', city: 'city', country: 'country', officeLocation: 'office' };
 /** Says when a name in the file is saved in another spelling, or looks like one that exists. */
 function spellingNotes(state) {
   const seen = new Map();
