@@ -6,8 +6,9 @@ import { mountSuggest } from './suggest.js';
 
 /** Puts a new entry in its alphabetical place, below "All" and "+ Add new…". */
 function insertOption(select, value) {
-  const list = [...select.options];
+  const list = [...select.options], group = $('optgroup', select);
   if (list.some((o) => o.value === value)) return;
+  if (group) { group.before(new Option(value, value)); return; }
   select.insertBefore(new Option(value, value), list.slice(2).find((o) => o.value.localeCompare(value, 'en') > 0) || null);
 }
 
@@ -16,12 +17,12 @@ function insertOption(select, value) {
  * Opens the dialog. `kinds` is [[kind, label], …]; with several, the person chooses one.
  * Resolves to { kind, value, added } or null.
  */
-export async function askNewOption(title, kinds) {
+export async function askNewOption(title, kinds, typed = '') {
   const lists = await api.members.formOptions();
   return dialog({
     title: `Add ${title}`,
     body: html`<form novalidate>${kinds.length > 1 ? html`<div class="field"><label for="n-kind">Type</label><select id="n-kind" name="kind">${options(kinds)}</select></div>` : ''}
-      <div class="field"><label for="n-value">Name</label><input id="n-value" name="value" maxlength="100" autocomplete="off" data-suggest="${kinds[0][0]}"><p class="hint">Every member can choose it as soon as you add it.</p></div>
+      <div class="field"><label for="n-value">Name</label><input id="n-value" name="value" value="${typed}" maxlength="100" autocomplete="off" data-suggest="${kinds[0][0]}"><p class="hint">Every member can choose it as soon as you add it.</p></div>
       <div data-similar></div>
       <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Add to the list</button></div></form>`,
     setup: (d, close) => {
@@ -49,7 +50,16 @@ export async function askNewOption(title, kinds) {
 
 /** Makes "+ Add new…" work in every menu of a form that has data-list, and suggests names in its text fields. */
 export function enableAdd(form, lists) {
-  mountSuggest(form, lists);
+  const LABEL = { position: 'position or role', institute: 'institute' };
+  const { set } = mountSuggest(form, lists, async (input, typed) => {
+    const kind = input.dataset.suggest, industry = form.elements[input.name.replace(/\w+$/, 'industry')]?.value;
+    const r = await askNewOption(LABEL[kind] || kind, [[kind, kind]], typed);
+    if (!r) return;
+    if (!lists.shared[kind].includes(r.value)) lists.shared[kind].push(r.value);
+    if (kind === 'department' && r.added && industry) (lists.departmentIndustries ||= {})[r.value] = [industry]; // the server learns it when the job is saved
+    set(input, r.value);
+    input.focus();
+  });
   on(form, 'change', 'select[data-list]', async (e, select) => {
     if (select.value !== ADD) { select.dataset.last = select.value; return; }
     select.value = select.dataset.last;
@@ -63,6 +73,7 @@ export function enableAdd(form, lists) {
     now.dataset.last = r.value;
     now.focus();
     form.dispatchEvent(new Event('input'));
+    now.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
 

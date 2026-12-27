@@ -184,9 +184,20 @@ export function fieldInput(name, value, lists) {
     ${f.hint ? html`<p class="hint">${f.hint}</p>` : ''}</div>`;
 }
 
+/** A member may give only the year of birth. With a date, the year follows from it. */
+export function linkBirth(form) {
+  const { dob, birthYear } = form.elements;
+  const sync = () => { if (dob.value) birthYear.value = dob.value.slice(0, 4); birthYear.readOnly = !!dob.value; };
+  dob.addEventListener('input', sync);
+  sync();
+}
+
 /** The value of the "+ Add new…" choice. ui/lists.js does the rest. */
 export const ADD = '__add__';
 export const addableOptions = (list, selected, blank) => html`<option value="">${blank}</option><option value="${ADD}">+ Add new…</option>${options(list, selected)}`;
+
+/** The same with headings. `groups` comes from core/choices.js. */
+export const groupedOptions = (groups, selected, blank) => html`${addableOptions([], '', blank)}${groups.map((g) => html`<optgroup label="${g.label}">${options(g.names, selected)}</optgroup>`)}`;
 
 /** A menu of a shared list inside a form. */
 export const listSelect = (kind, label, value, lists, attrs) => html`<select ${attrs} data-list="${kind}" data-label="${label}" data-last="${value ?? ''}">${addableOptions(lists.shared[kind], value, 'Not specified')}</select>`;
