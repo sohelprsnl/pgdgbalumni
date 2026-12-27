@@ -1,9 +1,9 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
-import { batchName } from '../core/format.js';
+
 import { onSubmit, options } from '../ui/components.js';
 import { mountAuth, passwordFields, verifyEmailStep } from '../ui/auth-layout.js';
-import { batchPanel, linkBatch } from '../ui/batch.js';
+import { batchInput, batchPanel, linkBatch } from '../ui/batch.js';
 import { idCardField, mountIdCard } from '../ui/id-card.js';
 
 const box = mountAuth('Register');
@@ -14,9 +14,10 @@ render(box, html`<h1>Register</h1>
   <form novalidate>
     <div class="field"><label for="fullName">Full name</label><input id="fullName" name="fullName" autocomplete="name" maxlength="100" required></div>
     <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+    <div class="field"><label for="studentId">Student ID (optional)</label><input id="studentId" name="studentId" autocomplete="off" maxlength="30" value="${sessionStorage.getItem('pgdgb.studentId') || ''}"><p class="hint">Your roll number. It helps an administrator to find a record that may already be yours.</p></div>
     <div class="field"><label for="mobile">Mobile number</label><input id="mobile" name="mobile" type="tel" autocomplete="tel" placeholder="+8801…" required></div>
     <div class="grid-2">
-      <div class="field"><label for="batchNumber">Batch number</label><select id="batchNumber" name="batchNumber" required>${options(batches.map((b) => [b.number, batchName(b.number)]), '', 'Choose')}</select></div>
+      ${batchInput(batches.map((b) => b.number))}
       <div class="field"><label for="program">Program</label><select id="program" name="program">${options(programs, '', '')}</select></div>
     </div>
     ${batchPanel()}
@@ -30,4 +31,8 @@ render(box, html`<h1>Register</h1>
 const form = $('form', box);
 linkBatch(form, batches, 'Choose');
 const idCard = mountIdCard(form);
-onSubmit(form, async (v) => verifyEmailStep(box, await api.auth.register({ ...v, idCard: idCard() })));
+onSubmit(form, async (v) => {
+  const r = await api.auth.register({ ...v, idCard: idCard() });
+  sessionStorage.removeItem('pgdgb.studentId');
+  verifyEmailStep(box, r);
+});

@@ -93,7 +93,7 @@ async function edit({ me, main }) {
   const m = me.member;
   let photo = m.photo || '', dirty = false;
   const input = (f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists);
-  const readonly = (f) => html`<div><dt>${f.label}</dt><dd>${displayValue(f.name, m[f.name]) || 'Not set'}</dd></div>`;
+  const readonly = (f) => html`<div><dt>${f.label}</dt><dd>${displayValue(f.name, m[f.name]) || (f.name === 'batchNumber' && m.newBatch ? `${batchName(m.newBatch)}, waits for approval` : 'Not set')}</dd></div>`;
 
   render(main, html`${pageHead('Edit profile', 'Fill in what you like. What others see is set separately in Settings.')}
     <form novalidate class="edit-form">

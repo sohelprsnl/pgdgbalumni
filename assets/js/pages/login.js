@@ -23,6 +23,7 @@ function loginStep(email = '') {
       <button class="btn btn-primary btn-block">Log in</button>
     </form>
     <p class="small"><button class="link" data-forgot>Forgot your password?</button></p>
+    <p class="small"><a href="claim.html?by=id">Forgot your email or mobile number?</a></p>
     <div class="auth-choices">
       <div><a class="btn btn-block" href="claim.html" aria-describedby="for-claim">Claim your profile</a><p class="hint" id="for-claim">You studied PGD-GB and have no login yet. Start here.</p></div>
       <div><a class="btn btn-block" href="register.html" aria-describedby="for-register">Register</a><p class="hint" id="for-register">Only if Claim does not find you.</p></div>
@@ -43,19 +44,19 @@ function forgotStep(email) {
     const { ticket, to } = await api.auth.startReset(v.email);
     codeStep(box, {
       ticket, to, title: 'Enter your code', text: html`If an account uses ${to}, a code is on its way. ${noCode}`,
-      onVerify: async (t, code) => newPasswordStep(t, code, to),
+      onVerify: async (t, code) => { await api.auth.verifyReset(t, code); newPasswordStep(t, to); },
     });
   });
 }
 
-/** The code is checked together with the new password, so it is only used up once. */
-function newPasswordStep(ticket, code, email) {
+/** Opens only after the code was right. */
+function newPasswordStep(ticket, email) {
   render(box, html`<h1>Choose a new password</h1><form novalidate>${passwordFields('New password')}<button class="btn btn-primary btn-block">Save password</button></form>`);
   onSubmit($('form', box), async (v) => {
     try {
-      await api.auth.completeReset(ticket, { code, ...v });
+      await api.auth.completeReset(ticket, v);
     } catch (e) {
-      if (['wrong_code', 'expired'].includes(e.code)) forgotStep(email);
+      if (e.code === 'expired') forgotStep(email);
       throw e;
     }
     loginStep(email);
