@@ -1,6 +1,8 @@
 /** Normalising, validating and formatting values. Pure functions, no DOM. */
 import { FIELD, isFilled } from './fields.js';
+import { extraText } from './extras.js';
 import { educationText, fmtDuration, fmtMonth, jobText, parseMonth } from './history.js';
+import { safeUrl } from './url.js';
 
 export const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 export const lower = (v) => clean(v).toLocaleLowerCase('en');
@@ -76,16 +78,7 @@ export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.lengt
 export const isPhone = (v) => /^\+[1-9]\d{8,14}$/.test(v);
 
 /** Returns a safe absolute http(s) URL, or '' when the value is not one. */
-export function safeUrl(v) {
-  const s = clean(v);
-  if (!s) return '';
-  try {
-    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
-    return ['http:', 'https:'].includes(u.protocol) && u.hostname.includes('.') ? u.href : '';
-  } catch {
-    return '';
-  }
-}
+export { safeUrl };
 
 /** Accepts YYYY-MM-DD or DD/MM/YYYY (also with - or .) and returns YYYY-MM-DD, or null when invalid. */
 export function parseDate(v) {
@@ -207,7 +200,7 @@ export function timeAgo(iso) {
 }
 
 /** A label inside a sentence: lower case, except for names and abbreviations. */
-export const inline = (label) => (/^(CGPA|LinkedIn|WhatsApp|Facebook)/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
+export const inline = (label) => (/^(CGPA|LinkedIn|WhatsApp|Facebook|ORCID)/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
 
 export const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
@@ -216,6 +209,7 @@ export function displayValue(name, value) {
   const f = FIELD[name];
   if (f?.type === 'jobs') return value.map(jobText).join(' | ');
   if (f?.type === 'education') return value.map(educationText).join(' | ');
+  if (f?.type === 'entries') return value.map((e) => extraText(name, e)).join(' | ');
   if (f?.type === 'month') return fmtMonth(value);
   if (Array.isArray(value)) return value.join(', ');
   if (f?.type === 'date') return fmtDate(value);

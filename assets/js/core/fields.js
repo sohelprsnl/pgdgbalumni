@@ -12,6 +12,8 @@
  *   sensitive  needs its own recorded consent, and is never on by default
  *   on         default for a profile that is newly claimed or registered
  *   needs      only shows while this other category is shared as well
+ *   switchOnly the viewer needs the switch on, but no entry of the own. Few people have a publication or an award,
+ *              so otherwise almost nobody could see one
  * The full date of birth is in no category, so it never reaches another member as one value.
  */
 export const CATEGORIES = [
@@ -44,6 +46,12 @@ export const CATEGORIES = [
   { key: 'office', label: 'Office location and organisation', group: 'Professional', fields: ['officeLocation', 'organisationInfo'], on: true },
   { key: 'help', label: 'Help I offer and look for', group: 'Professional', fields: ['helpOffer', 'helpWanted'], on: true },
 
+  { key: 'projects', label: 'Projects', group: 'Achievements', fields: ['projects'], on: true, switchOnly: true },
+  { key: 'specialSkills', label: 'Special skills', group: 'Achievements', fields: ['specialSkills'], on: true, switchOnly: true },
+  { key: 'certificates', label: 'Certificates and training', group: 'Achievements', fields: ['certificates'], on: true, switchOnly: true },
+  { key: 'publications', label: 'Publications', group: 'Achievements', fields: ['publications'], on: true, switchOnly: true },
+  { key: 'awards', label: 'Awards', group: 'Achievements', fields: ['awards'], on: true, switchOnly: true },
+
   { key: 'officialEmail', label: 'Official email', group: 'Contact', fields: ['officialEmail'], sensitive: true },
   { key: 'personalEmail', label: 'Personal email', group: 'Contact', fields: ['personalEmail'], sensitive: true },
   { key: 'mobile', label: 'Mobile number', group: 'Contact', fields: ['mobile'], sensitive: true },
@@ -52,7 +60,8 @@ export const CATEGORIES = [
   { key: 'linkedin', label: 'LinkedIn profile', group: 'Contact', fields: ['linkedin'], on: true },
   { key: 'social', label: 'Facebook, Instagram and TikTok', group: 'Contact', fields: ['facebook', 'instagram', 'tiktok'], sensitive: true },
   { key: 'website', label: 'Portfolio and website', group: 'Contact', fields: ['portfolio', 'website'], on: true },
-].map((c) => Object.freeze({ sensitive: false, on: false, ...c }));
+  { key: 'links', label: 'ORCID, Google Scholar and other links', group: 'Contact', fields: ['links'], on: true, switchOnly: true },
+].map((c) => Object.freeze({ sensitive: false, on: false, switchOnly: false, ...c }));
 
 /** The parts of a degree that belong to the category educationResult. */
 export const RESULT_FIELDS = Object.freeze(['resultType', 'result', 'scale']);
@@ -115,6 +124,12 @@ export const FIELDS = [
   { name: 'helpOffer', label: 'I can help with', section: 'Professional', type: 'textarea', max: 600, optional: true, importable: true, aliases: ['i can help you with'] },
   { name: 'helpWanted', label: 'I would like help with', section: 'Professional', type: 'textarea', max: 600, optional: true, importable: true, aliases: ['i expect your help in'] },
 
+  { name: 'projects', label: 'Projects', section: 'Achievements', type: 'entries', optional: true }, // the lists of core/extras.js
+  { name: 'specialSkills', label: 'Special skills', section: 'Achievements', type: 'entries', optional: true },
+  { name: 'certificates', label: 'Certificates and training', section: 'Achievements', type: 'entries', optional: true },
+  { name: 'publications', label: 'Publications', section: 'Achievements', type: 'entries', optional: true },
+  { name: 'awards', label: 'Awards', section: 'Achievements', type: 'entries', optional: true },
+
   { name: 'officialEmail', label: 'Official email', section: 'Contact', type: 'email', max: 254, optional: true, importable: true, aliases: ['office email', 'work email'] },
   { name: 'personalEmail', label: 'Personal email', section: 'Contact', type: 'email', max: 254, importable: true, aliases: ['email', 'email address', 'e-mail', 'mail'] },
   { name: 'mobile', label: 'Primary mobile number', section: 'Contact', type: 'tel', max: 20, importable: true, aliases: ['mobile', 'phone', 'mobile number', 'phone number', 'contact number', 'cell'] },
@@ -127,11 +142,12 @@ export const FIELDS = [
   { name: 'tiktok', label: 'TikTok profile URL', section: 'Contact', type: 'url', max: 300, optional: true, importable: true, aliases: ['tiktok'] },
   { name: 'portfolio', label: 'Personal portfolio URL', section: 'Contact', type: 'url', max: 300, optional: true, importable: true, aliases: ['portfolio', 'personal portfolio'] },
   { name: 'website', label: 'Personal website URL', section: 'Contact', type: 'url', max: 300, optional: true, importable: true, aliases: ['website', 'personal website'] },
+  { name: 'links', label: 'More links', section: 'Contact', type: 'entries', optional: true },
 ];
 
 export const FIELD = Object.freeze(Object.fromEntries(FIELDS.map((f) => [f.name, f])));
-export const SECTIONS = ['Personal', 'Academic', 'Professional', 'Education', 'Contact'];
-export const SECTION_TITLE = { Personal: 'About', Academic: 'Post Graduate Diploma in Garment Business (PGD-GB)', Education: 'Other education', Professional: 'Work', Contact: 'Contact' };
+export const SECTIONS = ['Personal', 'Academic', 'Professional', 'Achievements', 'Education', 'Contact'];
+export const SECTION_TITLE = { Personal: 'About', Academic: 'Post Graduate Diploma in Garment Business (PGD-GB)', Education: 'Other education', Professional: 'Work', Achievements: 'Projects, special skills and awards', Contact: 'Contact' };
 
 /** Fields a member may change on their own record. Batch changes go through an administrator. */
 export const SELF_EDITABLE = FIELDS.filter((f) => !f.fromBatch && !f.derived && f.name !== 'batchNumber').map((f) => f.name);
