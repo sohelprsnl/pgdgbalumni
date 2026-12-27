@@ -3,7 +3,8 @@ import { api } from '../api.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { FIELD } from '../core/fields.js';
 import { batchName, fold, plural } from '../core/format.js';
-import { avatar, empty, headline, lockedNotice, waButton } from '../ui/components.js';
+import { telHref } from '../core/format.js';
+import { avatar, claimTag, empty, headline, lockedNotice, waButton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
 
@@ -13,7 +14,7 @@ const KINDS = {
   industry: { title: 'Industries', text: 'Members by the industry they work in.', what: 'The list of industries', needs: 'Industry', link: (g) => `industry=${encodeURIComponent(g.name)}`, find: 'Find an industry' },
   career: { title: 'Career stages', text: 'Grouped by the experience members entered in their profiles.', what: 'This page', needs: 'Total experience', link: (g) => `career=${encodeURIComponent(g.name)}`, find: 'Find a career stage' },
 };
-const CONTACT = ['officialEmail', 'personalEmail', 'mobile'];
+const CONTACT = ['officialEmail', 'personalEmail', 'mobile', 'officePhone'];
 const SHOW = 50, STEP = 30;
 
 const kind = document.body.dataset.kind, k = KINDS[kind];
@@ -23,8 +24,8 @@ if (shell) {
   const { groups, locked } = await api.members.groups(kind);
   const label = (g) => (kind === 'batch' ? batchName(g.name) : g.name);
   const letter = (g) => (/^[a-z]/i.exec(g.name)?.[0].toUpperCase() || '#');
-  const contactLine = (m) => CONTACT.filter((f) => m[f]).map((f) => html`<a href="${FIELD[f].type === 'email' ? 'mailto:' : 'tel:'}${m[f]}">${m[f]}</a>`);
-  const row = (m) => html`<li class="group-member">${avatar(m, 'sm')}<span class="grow"><a href="profile.html?id=${encodeURIComponent(m.id)}"><strong>${m.fullName}</strong></a>
+  const contactLine = (m) => CONTACT.filter((f) => m[f]).map((f) => html`<a href="${FIELD[f].type === 'email' ? `mailto:${m[f]}` : telHref(m[f])}">${m[f]}</a>`);
+  const row = (m) => html`<li class="group-member">${avatar(m, 'sm')}<span class="grow"><a href="profile.html?id=${encodeURIComponent(m.id)}"><strong>${m.fullName}</strong></a>${claimTag(m)}
     <span class="muted small block">${kind === 'company' ? m.designation || '' : headline(m)}</span></span><span class="contacts small">${contactLine(m)}${waButton(m)}</span></li>`;
   const byLetter = kind === 'company' && groups.length > STEP, letters = byLetter ? [...new Set(groups.map(letter))].sort() : [];
 

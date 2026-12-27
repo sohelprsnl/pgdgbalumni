@@ -1,21 +1,22 @@
 import { api } from '../api.js';
+import { ROLE } from '../config.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { downloadCsv } from '../core/csv.js';
-import { departmentGroups, roleGroups } from '../core/choices.js';
+import { departmentGroups, designationGroups } from '../core/choices.js';
 import { batchName, plural } from '../core/format.js';
 import { ADD, addableOptions, confirmBox, empty, groupedOptions, memberCard, options, pager, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { enableFilterAdd } from '../ui/lists.js';
 import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
 
-const KEYS = ['q', 'program', 'batch', 'company', 'designation', 'position', 'industry', 'department', 'location', 'level', 'career', 'completion', 'sort'];
+const KEYS = ['q', 'program', 'batch', 'company', 'designation', 'industry', 'department', 'location', 'level', 'career', 'completion', 'sort'];
 /** The category a filter depends on. Without it, the filter would always come back empty. */
-const NEEDS = { program: 'batch', batch: 'batch', company: 'company', designation: 'designation', position: 'designation', department: 'department', industry: 'industry', location: 'location', level: 'experience' };
+const NEEDS = { program: 'batch', batch: 'batch', company: 'company', designation: 'designation', department: 'department', industry: 'industry', location: 'location', level: 'experience' };
 
 /** Filters whose list every member can extend. */
 const ADDABLE = {
   company: [['company', 'Company']], designation: [['designation', 'Designation']],
-  position: [['position', 'Position or role']], department: [['department', 'Department']],
+  department: [['department', 'Department']],
   industry: [['industry', 'Industry']], location: [['city', 'City'], ['country', 'Country']],
 };
 
@@ -27,11 +28,11 @@ if (shell) {
   let page = Number(params.get('page')) || 1;
   const [opt, first] = await Promise.all([api.members.filterOptions(), api.members.directory()]);
   const isLocked = (k) => first.locked.includes(NEEDS[k]);
-  const lists = { shared: { department: opt.departments, position: opt.positions }, departmentIndustries: opt.departmentIndustries };
-  const grouped = { position: () => groupedOptions(roleGroups(lists), filters.position, 'All roles'), department: () => groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All departments') };
+  const lists = { shared: { department: opt.departments, designation: opt.designations }, departmentIndustries: opt.departmentIndustries };
+  const grouped = { designation: () => groupedOptions(designationGroups(lists), filters.designation, 'All designations'), department: () => groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All departments') };
   const select = (name, label, list, blank) => html`<div class="field"><label for="x-${name}">${label}</label><select id="x-${name}" name="${name}" ${isLocked(name) ? html`disabled` : ''}>${isLocked(name) ? options(list, filters[name], 'Share yours to use this') : grouped[name] ? grouped[name]() : ADDABLE[name] ? addableOptions(list, filters[name], blank) : options(list, filters[name], blank)}</select></div>`;
 
-  render(main, html`${pageHead('Directory', 'You see a detail on another profile only if you share the same detail on yours.', first.canExport ? html`<button class="btn" data-export>${icon('download')} Export results</button>` : '')}${directoryTabs('people')}
+  render(main, html`${pageHead('Directory', shell.me.role === ROLE.MAIN ? 'As Main Admin you see everyone. Other members see claimed profiles only.' : 'You see a detail on another profile only if you share the same detail on yours.', first.canExport ? html`<button class="btn" data-export>${icon('download')} Export results</button>` : '')}${directoryTabs('people')}
     <form class="card filters">
       <div class="filter-top"><div class="field grow"><label for="x-q">Search</label><input id="x-q" name="q" type="search" value="${filters.q}" placeholder="Name, company, batch or skill" autocomplete="off"></div>
       <button type="button" class="btn" data-toggle aria-expanded="false" aria-controls="more-filters">${icon('filter')} Filters <span data-count></span></button></div>
@@ -39,8 +40,7 @@ if (shell) {
         ${select('program', 'Program', opt.programs, 'All programs')}
         ${select('batch', 'Batch', opt.batches.map((b) => [b, batchName(b)]), 'All batches')}
         ${select('company', 'Company', opt.companies, 'All companies')}
-        ${select('designation', 'Designation', opt.designations, 'All designations')}
-        ${select('position', 'Position or role', opt.positions)}
+        ${select('designation', 'Designation', opt.designations)}
         ${select('industry', 'Industry', opt.industries, 'All industries')}
         ${select('department', 'Department', opt.departments)}
         ${select('location', 'Location', opt.locations, 'All locations')}
