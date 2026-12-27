@@ -8,7 +8,7 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.4.4',
+  version: '1.5.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -66,8 +66,8 @@ export const PERMISSIONS = Object.freeze({
 });
 export const can = (role, permission) => !!PERMISSIONS[role]?.includes(permission);
 
-/** Details that only a level with the permission "members" sees in the admin panel. The database does the same in admin_member_records(). */
-export const PRIVATE_FIELDS = Object.freeze(['dob', 'age', 'gender', 'address', 'cgpa', 'facebook', 'instagram', 'tiktok']);
+/** Details that only a level with the permission "members" sees in the admin panel, together with the results of other education. The database does the same in admin_member_records(). */
+export const PRIVATE_FIELDS = Object.freeze(['dob', 'birthday', 'birthYear', 'age', 'gender', 'address', 'cgpa', 'facebook', 'instagram', 'tiktok']);
 
 /** The short guide "Who does what" in the admin panel. Keep it in step with PERMISSIONS above. */
 export const ROLE_GUIDE = Object.freeze({
@@ -84,7 +84,7 @@ export const ROLE_GUIDE = Object.freeze({
   admin_member: {
     job: 'Checks new registrations.',
     does: ['Checks the ID card of each new registration', 'Approves, declines, or asks for a clearer photo', 'Looks up members and sends them a message'],
-    note: 'Cannot edit or export. Private details such as date of birth, age and address stay hidden.',
+    note: 'Cannot edit or export. Private details such as birth date, results and address stay hidden.',
   },
 });
 
