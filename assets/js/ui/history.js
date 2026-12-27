@@ -1,8 +1,10 @@
-/** Work history and education: the display and the repeatable form blocks. */
+/** Work history, education and the lists of core/extras.js: the display and the repeatable form blocks. */
 import { $, $$, html, on, render } from '../core/html.js';
 import { LEVELS, RESULT_CHOICES, RESULT_RANGE, RESULT_TYPES, clearName, groupsFor, isSchool, levelOf, likelyResult, subjectsFor } from '../core/choices.js';
+import { CV_PROJECTS, CV_SITES, EXTRAS, EXTRA_KINDS, extraParts, skillText, skillsByGroup } from '../core/extras.js';
 import { EMPLOYMENT_TYPES } from '../core/fields.js';
 import { boardText, fmtDuration, jobMonths, jobPeriod, parseMonth, resultText, totalMonths } from '../core/history.js';
+import { shortUrl } from '../core/url.js';
 import { addableOptions, listSelect, options } from './components.js';
 import { icon } from './icons.js';
 
@@ -25,6 +27,17 @@ export const educationItem = (e) => {
   const place = [e.institute, boardText(e)].filter(Boolean).join(', ');
   return html`<li class="entry"><span class="entry-icon">${icon('layers')}</span><div><strong>${e.degree}${e.subject ? ` in ${e.subject}` : ''}${e.group ? `, ${e.group}` : ''}</strong>${place ? html`<span class="block">${place}</span>` : ''}${e.subjects?.length ? html`<span class="small block">${e.subjects.join(', ')}</span>` : ''}${e.result ? html`<span class="block">${resultText(e)}</span>` : ''}${e.year ? html`<span class="muted small block">Passed ${e.year}</span>` : ''}</div></li>`;
 };
+
+const webLink = (u) => html`<a class="block" href="${u}" target="_blank" rel="noopener noreferrer">${shortUrl(u)}</a>`;
+const extraItem = (kind, e) => {
+  const p = extraParts(kind, e);
+  return html`<li class="entry"><span class="entry-icon">${icon(EXTRAS[kind].icon)}</span><div><strong>${p.title}</strong>${p.lines.map((l) => html`<span class="block">${l}</span>`)}${p.when ? html`<span class="muted small block">${p.when}</span>` : ''}${p.about ? html`<p class="pre">${p.about}</p>` : ''}${p.skills.length ? html`<span class="tags">${p.skills.map((s) => html`<span class="tag">${s}</span>`)}</span>` : ''}${p.link ? webLink(p.link) : ''}</div></li>`;
+};
+/** One list of a profile with its heading, or nothing when it is empty. `mark` goes behind the heading. */
+export const extraList = (kind, list, mark = '') => (!list?.length ? '' : html`<h3>${EXTRAS[kind].title}${mark}</h3>${kind === 'specialSkills'
+  ? html`<dl class="facts">${skillsByGroup(list).map(([g, l]) => html`<div><dt>${g}</dt><dd>${l.map(skillText).join(', ')}</dd></div>`)}</dl>`
+  : html`<ul class="entries">${list.map((e) => extraItem(kind, e))}</ul>`}`);
+export const linkRows = (list, mark = '') => (list || []).map((e) => { const p = extraParts('links', e); return html`<div class="wide"><dt>${p.title}${mark}</dt><dd>${p.link ? webLink(p.link) : e.link}</dd></div>`; });
 
 /* ---------- form ---------- */
 
@@ -104,16 +117,38 @@ function arrange(form, block) {
   render($('[data-likely]', block), label ? html`<button type="button" class="btn btn-sm" data-use-type="${likely}">Use ${label}</button>` : '');
 }
 
-const KINDS = {
-  jobs: { block: jobBlock, add: 'Add a job', none: 'No jobs added yet.', fresh: (items) => ({ current: !items.some((j) => j.current) }) },
-  education: { block: educationBlock, add: 'Add a degree', none: 'No degrees added yet.', fresh: () => ({}) },
+function control(f, name, e) {
+  const v = e[f.key], max = html`maxlength="${f.max}"`;
+  if (f.type === 'tick') return html`<label class="check field-wide"><input type="checkbox" id="${name}" name="${name}" value="1" ${v ? html`checked` : ''}><span>${f.label}</span></label>`;
+  if (f.type === 'choice') return field(name, f.label, html`<select id="${name}" name="${name}">${options(f.options, v, f.needed || f.key === 'site' ? 'Choose' : 'Not specified')}</select>`);
+  if (f.type === 'when') return f.key === 'end' && e.current ? html`<div class="field month"><span class="legend">End</span><span class="present">Present</span></div>` : month(name, f.label, v);
+  if (f.type === 'long') return field(name, f.label, html`<textarea id="${name}" name="${name}" rows="3" ${max}>${v ?? ''}</textarea>`, 'field-wide');
+  if (f.type === 'year') return input(name, f.label, v, html`inputmode="numeric" maxlength="4"`);
+  return input(name, f.label, Array.isArray(v) ? v.join(', ') : v, html`${max} autocomplete="off" ${f.type === 'url' ? html`inputmode="url" placeholder="https://"` : ''} ${f.example ? html`placeholder="${f.example}"` : ''}`, f.hint);
+}
+const extraKind = (kind) => {
+  const s = EXTRAS[kind];
+  return {
+    add: s.add, none: s.none, first: s.main,
+    fresh: (items) => ({ cv: kind === 'projects' ? items.filter((e) => e.cv).length < CV_PROJECTS : kind !== 'links' }),
+    block: (e, i) => html`<div class="entry-form" data-entry="${i}">
+      <div class="split"><strong>${(kind === 'links' && e.label) || e[s.main] || `${s.one} ${i + 1}`}</strong><button type="button" class="btn btn-sm btn-danger-text" data-remove="${i}">${icon('trash')} Remove</button></div>
+      <div class="form-grid">${s.fields.filter((f) => !f.only || f.only(e)).map((f) => control(f, `${kind}.${i}.${f.key}`, e))}</div></div>`,
+  };
 };
+
+const KINDS = {
+  jobs: { first: 'company', block: jobBlock, add: 'Add a job', none: 'No jobs added yet.', fresh: (items) => ({ current: !items.some((j) => j.current) }) },
+  education: { first: 'degree', block: educationBlock, add: 'Add a degree', none: 'No degrees added yet.', fresh: () => ({}) },
+  ...Object.fromEntries(EXTRA_KINDS.map((k) => [k, extraKind(k)])),
+};
+const ENTRY = new RegExp(`^(${Object.keys(KINDS).join('|')})\\.(\\d+)\\.(\\w+)$`);
 
 /** Turns form values such as "jobs.0.company" back into lists, and joins month and year. */
 export function collect(values) {
-  const out = { jobs: [], education: [] };
+  const out = Object.fromEntries(Object.keys(KINDS).map((k) => [k, []]));
   for (const [name, v] of Object.entries(values)) {
-    const m = /^(jobs|education)\.(\d+)\.(\w+)$/.exec(name);
+    const m = ENTRY.exec(name);
     if (m) (out[m[1]][m[2]] ||= {})[m[3]] = v;
     else out[name] = v;
   }
@@ -124,16 +159,22 @@ export function collect(values) {
   });
   const join = (y, m) => (y || m ? `${y || 'x'}-${m || 'x'}` : ''); // half a date is reported by the check
   out.jobs = out.jobs.map((j) => ({ ...j, current: !!j.current, start: join(j.startYear, j.startMonth), end: join(j.endYear, j.endMonth) }));
+  const joinLoose = (y, m) => (m ? `${y || 'x'}-${m}` : y || ''); // the month can stay empty here
+  for (const kind of EXTRA_KINDS) {
+    const fields = EXTRAS[kind].fields;
+    out[kind] = out[kind].map((e) => Object.fromEntries(fields.map((f) => [f.key, f.type === 'when' ? joinLoose(e[`${f.key}Year`], e[`${f.key}Month`]) : f.type === 'tick' ? !!e[f.key] : e[f.key] ?? ''])));
+  }
   if ('hasNoExperience' in out) out.statedYears = 0;
   delete out.hasNoExperience;
   return out;
 }
 
 export const historyPlaceholder = (kind) => html`<div data-history="${kind}"></div>`;
+export const extraPlaceholder = (kind) => html`<h3>${EXTRAS[kind].title}</h3>${EXTRAS[kind].hint ? html`<p class="hint">${EXTRAS[kind].hint}</p>` : ''}${historyPlaceholder(kind)}`;
 
 /** Fills the placeholders of a form and keeps the total experience up to date. */
 export function mountHistory(form, member, lists) {
-  const items = { jobs: [...(member.jobs || [])], education: [...(member.education || [])] };
+  const items = Object.fromEntries(Object.keys(KINDS).map((k) => [k, [...(member[k] || [])]]));
   const read = () => collect(Object.fromEntries(new FormData(form)));
   const total = () => {
     const el = $('[data-total]', form);
@@ -148,7 +189,7 @@ export function mountHistory(form, member, lists) {
     render($(`[data-history="${kind}"]`, form), html`${kind === 'jobs' ? (list.length ? html`<div class="total" data-total></div>` : html`<label class="check"><input type="checkbox" name="hasNoExperience" value="1" ${member.statedYears === 0 ? html`checked` : ''}><span>I have no work experience yet</span></label>`) : ''}
       ${list.length ? list.map((x, i) => k.block(x, i, lists)) : html`<p class="muted">${k.none}</p>`}
       <button type="button" class="btn" data-add="${kind}">${icon('plus')} ${k.add}</button>`);
-    if (kind === 'jobs') total(); else $$('[data-entry]', $('[data-history="education"]', form)).forEach((b) => arrange(form, b));
+    if (kind === 'jobs') total(); else if (kind === 'education') $$('[data-entry]', $('[data-history="education"]', form)).forEach((b) => arrange(form, b));
   };
   const sync = (kind) => { items[kind] = read()[kind].map((x) => ({ ...x, ...(kind === 'jobs' ? { start: x.start.replace(/x/g, ''), end: x.end.replace(/x/g, '') } : {}) })); };
   const changed = () => form.dispatchEvent(new Event('input'));
@@ -159,7 +200,7 @@ export function mountHistory(form, member, lists) {
     items[kind].push(KINDS[kind].fresh(items[kind]));
     draw(kind);
     changed();
-    form.elements[`${kind}.${items[kind].length - 1}.${kind === 'jobs' ? 'company' : 'degree'}`].focus();
+    form.elements[`${kind}.${items[kind].length - 1}.${KINDS[kind].first}`].focus();
   });
   on(form, 'click', '[data-remove]', (e, b) => {
     const { history: kind } = b.closest('[data-history]').dataset;
@@ -171,6 +212,15 @@ export function mountHistory(form, member, lists) {
   });
   on(form, 'change', '[name^="jobs."]', (e, el) => {
     if (el.name.endsWith('.current')) { sync('jobs'); draw('jobs'); form.elements[el.name].focus(); } else total();
+  });
+
+  /** Two choices change which controls an entry has: a project that goes on has no end, and only some links can be on the CV. */
+  on(form, 'change', '[name^="projects."][name$=".current"], [name^="links."][name$=".site"]', (e, el) => {
+    const [kind, i] = el.name.split('.');
+    sync(kind);
+    if (kind === 'links') items.links[i].cv = CV_SITES.includes(el.value);
+    draw(kind);
+    form.elements[el.name].focus();
   });
 
   const blockOf = (el) => el.closest('[data-history="education"] [data-entry]');
@@ -189,6 +239,5 @@ export function mountHistory(form, member, lists) {
     changed();
     form.elements[`${base}result`].focus();
   });
-  draw('jobs');
-  draw('education');
+  Object.keys(KINDS).forEach(draw);
 }
