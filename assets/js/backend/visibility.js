@@ -7,6 +7,7 @@
  *   3. the other member has completed the category and shares it
  *   4. the viewer has completed the same category and shares it too
  *   5. for sensitive categories, "shares" also needs a recorded consent, on both sides
+ *   6. a category that needs another one (age needs the birth year) shows only while both are shared
  * The name is always visible between verified members. Members always see their own data.
  *
  * Everything members see passes through project(). Hidden values are left out of
@@ -15,15 +16,17 @@
  */
 import { STATUS } from '../config.js';
 import { CATEGORIES, CATEGORY, isFilled, completion } from '../core/fields.js';
+import { withoutResults } from '../core/history.js';
 
 export const isListed = (m) => m?.status === STATUS.VERIFIED;
 
-export const hasCompleted = (member, key) => CATEGORY[key].fields.some((f) => isFilled(member[f]));
+export const hasCompleted = (member, key) => (key === 'educationResult' ? (member.education || []).some((e) => isFilled(e.result)) : CATEGORY[key].fields.some((f) => isFilled(member[f])));
 
 export function shares(member, key) {
   const cat = CATEGORY[key];
   if (member.visibility?.[key] !== true) return false;
   if (cat.sensitive && !member.consents?.[key]) return false;
+  if (cat.needs && !shares(member, cat.needs)) return false;
   return hasCompleted(member, key);
 }
 
@@ -47,6 +50,7 @@ export function project(viewer, target) {
     view.visible.push(cat.key);
     for (const f of cat.fields) if (isFilled(target[f])) view[f] = target[f];
   }
+  if (view.education && !view.visible.includes('educationResult')) view.education = withoutResults(view.education);
   if (view.whatsapp && target.whatsappStatus) view.whatsappStatus = target.whatsappStatus; // only together with the number
   return view;
 }

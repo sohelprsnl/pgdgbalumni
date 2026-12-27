@@ -58,6 +58,8 @@ export function searchViews(views, filters = {}, limits) {
   if (filters.batch) list = list.filter((v) => v.batchNumber === batchKey(filters.batch));
   if (filters.company) list = list.filter((v) => same(v.company, filters.company));
   if (filters.designation) list = list.filter((v) => same(v.designation, filters.designation));
+  if (filters.position) list = list.filter((v) => same(v.position, filters.position));
+  if (filters.department) list = list.filter((v) => same(v.department, filters.department));
   if (filters.industry) list = list.filter((v) => same(v.industry, filters.industry));
   if (filters.location) list = list.filter((v) => same(v.city, filters.location) || same(v.country, filters.location));
   if (filters.level === 'fresher') list = list.filter((v) => isFilled(v.experienceYears) && v.experienceYears < limits.entryFrom);
