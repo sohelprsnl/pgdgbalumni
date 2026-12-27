@@ -64,7 +64,7 @@ export function applyHistory(m) {
   m.education ||= [];
   const main = m.jobs[0]?.current ? m.jobs[0] : null;
   const past = m.jobs.find((j) => !j.current);
-  for (const f of ['company', 'designation', 'position', 'department', 'industry', 'employmentType']) m[f] = main?.[f] || '';
+  for (const f of ['company', 'designation', 'department', 'industry', 'employmentType']) m[f] = main?.[f] || '';
   m.joiningDate = main?.start || '';
   m.previousCompany = past?.company || '';
   m.previousDesignation = past?.designation || '';
@@ -84,10 +84,10 @@ export function applyHistory(m) {
 export function jobsFromColumns(v) {
   const jobs = [];
   if (v.company || v.designation) {
-    jobs.push({ company: v.company || '', designation: v.designation || '', position: v.position || '', department: v.department || '', industry: v.industry || '', employmentType: v.employmentType || '', start: v.joiningDate || '', end: '', current: true });
+    jobs.push({ company: v.company || '', designation: v.designation || '', department: v.department || '', industry: v.industry || '', employmentType: v.employmentType || '', start: v.joiningDate || '', end: '', current: true });
   }
   if (v.previousCompany || v.previousDesignation) {
-    jobs.push({ company: v.previousCompany || '', designation: v.previousDesignation || '', position: '', department: '', industry: '', employmentType: '', start: '', end: '', current: false });
+    jobs.push({ company: v.previousCompany || '', designation: v.previousDesignation || '', department: '', industry: '', employmentType: '', start: '', end: '', current: false });
   }
   return jobs;
 }
@@ -101,7 +101,7 @@ export function checkJobs(list) {
   const value = [], errors = {}, now = thisMonth();
   (Array.isArray(list) ? list : []).slice(0, MAX).forEach((raw, i) => {
     const bad = (f, msg) => { errors[`jobs.${i}.${f}`] = msg; };
-    const j = { company: text(raw.company).slice(0, 200), designation: text(raw.designation).slice(0, 200), position: text(raw.position).slice(0, 100), department: text(raw.department).slice(0, 100), industry: text(raw.industry), employmentType: text(raw.employmentType), current: !!raw.current };
+    const j = { company: text(raw.company).slice(0, 200), designation: text(raw.designation).slice(0, 200), department: text(raw.department).slice(0, 100), industry: text(raw.industry), employmentType: text(raw.employmentType), current: !!raw.current };
     if (!Object.values(j).some((x) => x && x !== true) && !raw.start && !raw.end) return; // an untouched empty block
     j.start = parseMonth(raw.start);
     j.end = j.current ? '' : parseMonth(raw.end);
@@ -162,7 +162,7 @@ export function checkEducation(list) {
 /* ---------- one-line texts, for exports ---------- */
 
 export const jobPeriod = (j) => (j.start ? `${fmtMonth(j.start)} to ${j.current ? 'present' : fmtMonth(j.end)}` : j.current ? 'Present' : '');
-export const jobText = (j) => [j.designation, j.position, j.department, j.company, j.employmentType, jobPeriod(j)].filter(Boolean).join(', ');
+export const jobText = (j) => [j.designation, j.department, j.company, j.employmentType, jobPeriod(j)].filter(Boolean).join(', ');
 export const boardText = (e) => (e.board ? (/^(other|cambridge|pearson|.*university)/i.test(e.board) ? e.board : `${e.board} board`) : '');
 /** "GPA 4.50 out of 5" and the like. */
 export function resultText(e) {

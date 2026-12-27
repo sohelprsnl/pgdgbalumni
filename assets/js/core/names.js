@@ -22,13 +22,12 @@ const JOB = {
 };
 const { md, ...AREA } = JOB;
 const WORDS = {
-  company: { bd: 'bangladesh' }, designation: JOB, position: JOB,
+  company: { bd: 'bangladesh' }, designation: JOB,
   department: { ...AREA, hr: 'human resources', it: 'information technology', qa: 'quality assurance', qc: 'quality control', rnd: 'research and development' },
   institute: { univ: 'university', inst: 'institute', clg: 'college', govt: 'government' },
 };
 /** Whole entries that mean the same job. The owner named this pair on 25 December 2026. */
 const WHOLE = { merchandising: 'merchandiser' };
-const JOBS = ['designation', 'position'];
 
 /** Correct words of the trade. A long word that misses one of them by a letter is a typing mistake. */
 const KNOWN = ['merchandiser', 'merchandisers', 'merchandising', 'merchandise', 'marketing', 'technician', 'technicians', 'technical', 'technologist', 'technology', 'executive', 'executives', 'assistant', 'assistants', 'associate', 'associates', 'manager', 'managers', 'managing', 'management', 'officer', 'officers', 'offices', 'engineer', 'engineers', 'engineering',
@@ -78,8 +77,14 @@ const spelled = memo((kind, v) => {
 
 export const clearKey = memo((kind, v) => {
   const joined = spelled(kind, v).join('');
-  return (JOBS.includes(kind) && WHOLE[joined]) || joined;
+  return (kind === 'designation' && WHOLE[joined]) || joined;
 });
+
+/** Whether a job title is the wanted one or a kind of it: "Merchandiser" is in "Sr. Merchandiser" and "Fabric Merchandiser". Whole words, in the same order. */
+export const titleHas = (title, wanted) => {
+  const want = spelled('designation', wanted);
+  return want.length > 0 && (clearKey('designation', title) === clearKey('designation', wanted) || ` ${spelled('designation', title).join(' ')} `.includes(` ${want.join(' ')} `));
+};
 
 /* ---------- perhaps the same ---------- */
 
@@ -95,7 +100,7 @@ const LEVEL = new Set(['senior', 'junior', 'assistant', 'associate', 'deputy', '
 const prepare = memo((kind, name) => {
   const list = spelled(kind, name), filler = kind === 'company' ? FILLER.company : FILLER.other;
   const core = list.filter((w) => !filler.has(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)).sort();
-  const guard = list.filter((w) => /\p{N}/u.test(w) || (JOBS.includes(kind) && LEVEL.has(w))).sort().join(' ');
+  const guard = list.filter((w) => /\p{N}/u.test(w) || (kind === 'designation' && LEVEL.has(w))).sort().join(' ');
   return { joined: list.join(''), core, bag: core.join(' '), size: core.join('').length, guard };
 });
 /** One letter in a word of five, two in a word of eight, or the same long beginning ("merchandise", "merchandising"). */
@@ -121,7 +126,7 @@ export function bestSpelling(kind, list) {
   const faults = ({ name }) => {
     const long = split(text(name)).filter((w) => w.length > 3 && !LEGAL.has(w.toLowerCase()));
     return (shouting(name) ? 2 : long.some((w) => w.length > 6 && shouting(w)) ? 1 : 0) + (long.some((w) => /^\p{Ll}/u.test(w)) ? 1 : 0) + (kind !== 'company' && WORDS[kind] && words(name).some((w) => Object.hasOwn(WORDS[kind], w)) ? 1 : 0)
-      + (WORDS[kind] && words(name).some((w) => corrected(w) !== w) ? 3 : 0) + (JOBS.includes(kind) && WHOLE[spelled(kind, name).join('')] ? 5 : 0) + (text(name) !== name || (/[.,;:]$/.test(name) && !/\b(ltd|inc|co)\.$/i.test(name)) || / [,;.)]|\( | $/.test(name) ? 1 : 0);
+      + (WORDS[kind] && words(name).some((w) => corrected(w) !== w) ? 3 : 0) + (kind === 'designation' && WHOLE[spelled(kind, name).join('')] ? 5 : 0) + (text(name) !== name || (/[.,;:]$/.test(name) && !/\b(ltd|inc|co)\.$/i.test(name)) || / [,;.)]|\( | $/.test(name) ? 1 : 0);
   };
   return [...list].sort((a, b) => faults(a) - faults(b) || b.uses - a.uses || a.name.length - b.name.length || a.name.localeCompare(b.name, 'en'))[0].name;
 }

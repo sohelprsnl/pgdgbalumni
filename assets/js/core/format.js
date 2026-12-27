@@ -23,6 +23,13 @@ function international(v) {
   return d;
 }
 
+/** An office number may be a landline with the zero in front (02…) and may have an extension: "+88025… ext. 12". */
+function normOffice(v) {
+  const [, base, ext] = /^(.*?)[\s,;(]*(?:extension|extn|ext|x)[.:\s]*(\d{1,6})\)?$/i.exec(clean(v)) || [null, clean(v), ''], d = base.replace(/\D/g, '');
+  return (/^0[2-9]\d{6,9}$/.test(d) && !base.startsWith('+') ? `+880${d.slice(1)}` : normPhone(base)) + (ext ? ` ext. ${ext}` : '');
+}
+export const telHref = (v) => `tel:${v.replace(' ext. ', ';ext=')}`;
+
 /** A batch is a number (11) or a class code of an earlier intake (B1S3). Returns null when it is neither. */
 export function batchKey(v) {
   const s = clean(v).replace(/^batch\s*(no\.?)?\s*/i, '');
@@ -134,6 +141,10 @@ export function checkField(name, input) {
       return isEmail(value) ? { value } : { value, error: `${f.label} is not a valid email address` };
     }
     case 'tel': {
+      if (name === 'officePhone') {
+        const value = normOffice(text);
+        return isPhone(value.replace(/ ext\. \d+$/, '')) ? { value } : { value, error: `${f.label} needs the area or country code, for example 02… or +8801…` };
+      }
       const value = normPhone(text);
       return isPhone(value) ? { value } : { value, error: `${f.label} needs a country code, for example +8801…` };
     }

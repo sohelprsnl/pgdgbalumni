@@ -41,37 +41,20 @@ export const DEPARTMENTS = {
 };
 export const INDUSTRIES = Object.keys(DEPARTMENTS);
 
-/* ---------- roles ---------- */
+/* ---------- designations ---------- */
 
-export const ROLES = [
+/** Common job titles. "Senior" and "Assistant" are left out: the filter for Merchandiser finds a Senior Merchandiser as well. */
+export const DESIGNATIONS = [
   ['Merchandising and sourcing', ['Merchandiser', 'Merchandising Team Leader', 'Merchandising Manager', 'Fabric Merchandiser', 'Product Developer', 'Sourcing Specialist', 'Fabric Technologist', 'Garment Technologist']],
-  ['Factory', ['Production Manager', 'Industrial Engineer', 'Production Planner', 'Pattern Maker & CAD', 'Sample Coordinator', 'Quality Inspector', 'Quality Manager', 'Washing Technologist', 'Maintenance Engineer', 'Store Manager']],
+  ['Factory', ['Production Manager', 'Industrial Engineer', 'Production Planner', 'Pattern Maker', 'Sample Coordinator', 'Quality Inspector', 'Quality Manager', 'Washing Technologist', 'Maintenance Engineer', 'Store Manager']],
   ['Compliance', ['Social Compliance Officer', 'Sustainability Specialist', 'Auditor', 'Fire & Safety Officer']],
   ['Commercial and supply chain', ['Commercial Officer', 'Logistics Coordinator', 'Procurement Officer', 'Supply Chain Manager']],
   ['Business support', ['Accountant', 'Finance Manager', 'HR Officer', 'Admin Officer', 'IT Specialist', 'Software Developer', 'Data Analyst', 'Legal Officer']],
   ['Sales and marketing', ['Sales Executive', 'Marketing Executive', 'Brand Manager', 'Business Development Manager', 'Customer Service Officer']],
   ['Bank', ['Branch Officer', 'Credit Analyst', 'Relationship Manager', 'Trade Finance Officer']],
-  ['Others', ['Teacher or Trainer', 'Researcher', 'Consultant', 'Designer', 'Project Manager', 'Government Officer', 'Doctor', 'Engineer']],
-  ['Leadership', ['Business Owner', 'Managing Director or CEO', 'Director', 'General Manager', 'Country Manager', 'Department Head']],
+  ['Others', ['Teacher', 'Trainer', 'Researcher', 'Consultant', 'Designer', 'Project Manager', 'Government Officer', 'Doctor', 'Engineer']],
+  ['Leadership', ['Business Owner', 'Managing Director', 'Chief Executive Officer', 'Director', 'General Manager', 'Country Manager', 'Department Head']],
 ];
-
-/** Which role a job title points to. The first match counts, so the narrow ones come first. A person always confirms it. */
-const ROLE_OF = [
-  [/fabrics? merch/, 'Fabric Merchandiser'], [/(team lead|lead).*(merch)|merch.*(team lead|leader|lead\b)/, 'Merchandising Team Leader'], [/merch.*\b(manager|mgr|head)\b|\b(manager|mgr|head)\b.*merch/, 'Merchandising Manager'], [/\bmerch/, 'Merchandiser'],
-  [/product develop/, 'Product Developer'], [/sourcing/, 'Sourcing Specialist'], [/fabric tech/, 'Fabric Technologist'], [/garments? tech/, 'Garment Technologist'],
-  [/industrial eng|\bie\b/, 'Industrial Engineer'], [/planner|production planning/, 'Production Planner'], [/pattern|\bcad\b/, 'Pattern Maker & CAD'], [/\bsampl/, 'Sample Coordinator'], [/wash/, 'Washing Technologist'], [/maintenance/, 'Maintenance Engineer'],
-  [/(quality|\bqa\b|\bqc\b).*\b(manager|head)\b|\b(manager|head)\b.*(quality|\bqa\b|\bqc\b)/, 'Quality Manager'], [/quality|\bqa\b|\bqc\b/, 'Quality Inspector'], [/production.*\b(manager|head)\b|\b(manager|head)\b.*production/, 'Production Manager'],
-  [/fire/, 'Fire & Safety Officer'], [/sustainab/, 'Sustainability Specialist'], [/complian/, 'Social Compliance Officer'], [/\baudit/, 'Auditor'],
-  [/commercial/, 'Commercial Officer'], [/logistic|shipping/, 'Logistics Coordinator'], [/procure|purchas/, 'Procurement Officer'], [/supply chain/, 'Supply Chain Manager'],
-  [/account(s|ant)/, 'Accountant'], [/finance manager/, 'Finance Manager'], [/human resource|\bhr\b/, 'HR Officer'], [/software|programmer/, 'Software Developer'], [/data analyst/, 'Data Analyst'], [/\blegal\b|lawyer/, 'Legal Officer'],
-  [/brand manager/, 'Brand Manager'], [/business develop/, 'Business Development Manager'], [/customer service/, 'Customer Service Officer'], [/\bsales\b/, 'Sales Executive'], [/marketing/, 'Marketing Executive'],
-  [/relationship/, 'Relationship Manager'], [/credit analyst/, 'Credit Analyst'], [/lecturer|professor|teacher|trainer/, 'Teacher or Trainer'], [/research/, 'Researcher'], [/consultant/, 'Consultant'], [/design/, 'Designer'], [/project manager/, 'Project Manager'], [/\b(doctor|physician)\b/, 'Doctor'],
-  [/founder|proprietor|\bowner\b/, 'Business Owner'], [/managing director|\bceo\b|chief executive/, 'Managing Director or CEO'], [/country (manager|head)/, 'Country Manager'], [/general manager|\b[ad]?gm\b/, 'General Manager'], [/director/, 'Director'], [/engineer/, 'Engineer'],
-];
-export function roleFor(designation) {
-  const s = String(designation ?? '').toLowerCase().replace(/iz(?=[ei])/g, 'is').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  return s.length < 2 ? '' : ROLE_OF.find(([test]) => test.test(s))?.[1] || '';
-}
 
 /* ---------- education ---------- */
 
@@ -198,7 +181,7 @@ export function departmentGroups(lists, industry = '') {
   if (added.length) own.push(['Added by members', added]);
   return grouped('department', [...own, common], lists, 'Other departments');
 }
-export const roleGroups = (lists) => grouped('position', ROLES, lists, 'More roles');
+export const designationGroups = (lists) => grouped('designation', DESIGNATIONS, lists, 'More designations');
 export const degreeGroups = (lists, level = '') => grouped('degree', [...DEGREES].sort((a, b) => (b[0] === level) - (a[0] === level)), lists, 'More degrees');
 export const instituteGroups = (lists) => grouped('institute', INSTITUTES, lists, 'More institutes');
 export const subjectGroups = (lists) => grouped('subject', SUBJECTS, lists, 'More subjects');
@@ -207,7 +190,7 @@ export const subjectGroups = (lists) => grouped('subject', SUBJECTS, lists, 'Mor
 export const STARTING = {
   industry: INDUSTRIES,
   department: [...new Set([...COMMON_DEPARTMENTS, ...Object.values(DEPARTMENTS).flat().flatMap(([, list]) => list)])],
-  position: ROLES.flatMap(([, list]) => list),
+  designation: DESIGNATIONS.flatMap(([, list]) => list),
   degree: DEGREES.flatMap(([, list]) => list),
   institute: INSTITUTES.flatMap(([, list]) => list),
   subject: SUBJECTS.flatMap(([, list]) => list),
