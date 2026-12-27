@@ -4,7 +4,7 @@ import { CATEGORIES, FIELD, FIELDS, SECTIONS, SECTION_TITLE } from '../core/fiel
 import { batchName, displayValue, inline, safeUrl } from '../core/format.js';
 import { preparePhoto } from '../core/image.js';
 import { waStatus } from '../core/whatsapp.js';
-import { applyWidths, avatar, confirmBox, empty, fieldInput, headline, linkWhatsApp, meter, onSubmit, run, toast, waButton } from '../ui/components.js';
+import { applyWidths, avatar, confirmBox, empty, fieldInput, headline, linkBirth, linkWhatsApp, meter, onSubmit, run, toast, waButton } from '../ui/components.js';
 import { programDefault } from '../ui/batch.js';
 import { collect, educationItem, historyPlaceholder, jobItem, mountHistory } from '../ui/history.js';
 import { icon } from '../ui/icons.js';
@@ -77,7 +77,7 @@ async function edit({ me, main }) {
   render(main, html`${pageHead('Edit profile', 'Fill in what you like. What others see is set separately in Settings.')}
     <form novalidate class="edit-form">
       ${SECTIONS.map((s) => html`<section class="card"><h2>${SECTION_TITLE[s]}</h2>
-        ${{ Professional: historyPlaceholder('jobs'), Education: html`<p class="hint">Your degrees apart from PGD-GB, for example BSc or MSc. Leave this out if you prefer.</p>${historyPlaceholder('education')}` }[s] || ''}
+        ${{ Professional: historyPlaceholder('jobs'), Education: html`<p class="hint">Your exams and degrees apart from PGD-GB, for example SSC, HSC, BSc or MSc. Leave this out if you prefer. Results stay hidden from other members until you share them under Settings.</p>${historyPlaceholder('education')}` }[s] || ''}
         ${s === 'Personal' ? html`<div class="photo-edit"><span id="photo-preview"></span><div><label class="btn btn-sm file-btn">${icon('camera')} Choose picture<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"></label>
           <button type="button" class="btn btn-sm" data-remove-photo>Remove</button><p class="hint">JPG, PNG or WebP, up to 5 MB. It is cropped to a square, and saved when you save the profile.</p></div></div>` : ''}
         ${s === 'Academic' ? html`<dl class="facts">${FIELDS.filter((f) => f.name === 'batchNumber' || f.fromBatch).map(readonly)}</dl><p class="hint">These come from your batch and are the same for everyone in it. Ask an administrator if something is wrong.</p>` : ''}
@@ -100,6 +100,7 @@ async function edit({ me, main }) {
   programDefault(form, lists.batchInfo.find((b) => b.number === m.batchNumber));
   mountHistory(form, m, lists);
   linkWhatsApp(form);
+  linkBirth(form);
   enableAdd(form, lists);
   form.addEventListener('input', () => { dirty = true; });
   window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });

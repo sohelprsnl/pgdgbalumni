@@ -1,19 +1,21 @@
 import { api } from '../api.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { downloadCsv } from '../core/csv.js';
+import { departmentGroups, roleGroups } from '../core/choices.js';
 import { batchName, plural } from '../core/format.js';
-import { ADD, addableOptions, confirmBox, empty, memberCard, options, pager, run, toast } from '../ui/components.js';
+import { ADD, addableOptions, confirmBox, empty, groupedOptions, memberCard, options, pager, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { enableFilterAdd } from '../ui/lists.js';
 import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
 
-const KEYS = ['q', 'program', 'batch', 'company', 'designation', 'industry', 'location', 'level', 'career', 'completion', 'sort'];
+const KEYS = ['q', 'program', 'batch', 'company', 'designation', 'position', 'industry', 'department', 'location', 'level', 'career', 'completion', 'sort'];
 /** The category a filter depends on. Without it, the filter would always come back empty. */
-const NEEDS = { program: 'batch', batch: 'batch', company: 'company', designation: 'designation', industry: 'industry', location: 'location', level: 'experience' };
+const NEEDS = { program: 'batch', batch: 'batch', company: 'company', designation: 'designation', position: 'designation', department: 'department', industry: 'industry', location: 'location', level: 'experience' };
 
 /** Filters whose list every member can extend. */
 const ADDABLE = {
   company: [['company', 'Company']], designation: [['designation', 'Designation']],
+  position: [['position', 'Position or role']], department: [['department', 'Department']],
   industry: [['industry', 'Industry']], location: [['city', 'City'], ['country', 'Country']],
 };
 
@@ -25,7 +27,9 @@ if (shell) {
   let page = Number(params.get('page')) || 1;
   const [opt, first] = await Promise.all([api.members.filterOptions(), api.members.directory()]);
   const isLocked = (k) => first.locked.includes(NEEDS[k]);
-  const select = (name, label, list, blank) => html`<div class="field"><label for="x-${name}">${label}</label><select id="x-${name}" name="${name}" ${isLocked(name) ? html`disabled` : ''}>${isLocked(name) ? options(list, filters[name], 'Share yours to use this') : ADDABLE[name] ? addableOptions(list, filters[name], blank) : options(list, filters[name], blank)}</select></div>`;
+  const lists = { shared: { department: opt.departments, position: opt.positions }, departmentIndustries: opt.departmentIndustries };
+  const grouped = { position: () => groupedOptions(roleGroups(lists), filters.position, 'All roles'), department: () => groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All departments') };
+  const select = (name, label, list, blank) => html`<div class="field"><label for="x-${name}">${label}</label><select id="x-${name}" name="${name}" ${isLocked(name) ? html`disabled` : ''}>${isLocked(name) ? options(list, filters[name], 'Share yours to use this') : grouped[name] ? grouped[name]() : ADDABLE[name] ? addableOptions(list, filters[name], blank) : options(list, filters[name], blank)}</select></div>`;
 
   render(main, html`${pageHead('Directory', 'You see a detail on another profile only if you share the same detail on yours.', first.canExport ? html`<button class="btn" data-export>${icon('download')} Export results</button>` : '')}${directoryTabs('people')}
     <form class="card filters">
@@ -36,7 +40,9 @@ if (shell) {
         ${select('batch', 'Batch', opt.batches.map((b) => [b, batchName(b)]), 'All batches')}
         ${select('company', 'Company', opt.companies, 'All companies')}
         ${select('designation', 'Designation', opt.designations, 'All designations')}
+        ${select('position', 'Position or role', opt.positions)}
         ${select('industry', 'Industry', opt.industries, 'All industries')}
+        ${select('department', 'Department', opt.departments)}
         ${select('location', 'Location', opt.locations, 'All locations')}
         ${select('level', 'Experience', [['fresher', 'Fresher'], ['experienced', 'Experienced']], 'Any')}
         ${select('career', 'Career stage', opt.careers, 'Any')}
@@ -61,14 +67,16 @@ if (shell) {
   };
   const toggle = (open) => { $('#more-filters').hidden = !open; $('[data-toggle]').setAttribute('aria-expanded', String(open)); };
   const refresh = debounce(() => run(null, update), 180);
+  const sortDepartments = () => { if (!isLocked('department')) render(form.elements.department, grouped.department()); }; // those of the industry first
 
   form.addEventListener('submit', (e) => e.preventDefault());
-  enableFilterAdd(form, ADDABLE, filters, () => { page = 1; refresh(); });
-  form.addEventListener('input', (e) => { if (e.target.value === ADD) return; filters[e.target.name] = e.target.value; page = 1; refresh(); });
+  enableFilterAdd(form, ADDABLE, filters, () => { sortDepartments(); page = 1; refresh(); });
+  form.addEventListener('input', (e) => { if (e.target.value === ADD) return; filters[e.target.name] = e.target.value; if (e.target.name === 'industry') sortDepartments(); page = 1; refresh(); });
   $('[data-toggle]').addEventListener('click', (e) => toggle(e.currentTarget.getAttribute('aria-expanded') !== 'true'));
   on(main, 'click', '[data-clear]', () => {
     KEYS.forEach((k) => { filters[k] = ''; });
     $$('input, select', form).forEach((el) => { if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = ''; });
+    sortDepartments();
     page = 1;
     refresh();
   });

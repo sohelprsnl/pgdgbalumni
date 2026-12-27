@@ -14,7 +14,8 @@ if (shell) {
 
   const row = (c) => {
     const s = me.sharing[c.key];
-    const note = !s.completed ? html`Not filled in yet, so this has no effect. <a href="profile.html?edit=1">Add it</a>`
+    const needs = s.wanted && s.completed && !s.on && c.needs && CATEGORIES.find((x) => x.key === c.needs);
+    const note = needs ? `Hidden, because it only shows together with your ${inline(needs.label)}` : !s.completed ? html`Not filled in yet, so this has no effect. <a href="profile.html?edit=1">Add it</a>`
       : s.on ? (s.consentAt ? `Shared since ${fmtDate(s.consentAt)}` : 'Shared')
         : 'Hidden';
     return html`<li class="toggle-row"><span class="grow"><label for="v-${c.key}"><strong>${c.label}</strong></label><span class="small muted block">${note}</span></span>
@@ -47,7 +48,7 @@ if (shell) {
     if (box.checked && cat.sensitive) {
       const ok = await confirmBox({
         title: `Share your ${inline(cat.label)}?`,
-        text: `Every verified member who also shares their ${inline(cat.label)} will be able to see yours. You can switch this off at any time, but members may already have noted it.`,
+        text: `Every verified member who also shares their ${inline(cat.label)} will be able to see yours. ${{ age: 'It only shows while your birth year is shared too, because the age gives the year away. ', educationResult: 'It only shows while your educational information is shared too. ' }[cat.key] || ''}You can switch this off at any time, but members may already have noted it.`,
         action: 'I agree, share it',
       });
       if (!ok) { box.checked = false; return; }
