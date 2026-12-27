@@ -249,6 +249,14 @@ section.profile-head { flex-direction: row; flex-wrap: wrap; align-items: center
 .member-cell.has-chat .member-card { padding-bottom: 62px; }
 .member-cell > .btn-wa { position: absolute; right: 14px; bottom: 12px; }
 .levels { display: grid; gap: 12px; border: 0; padding: 0; }
+.card-check .facts { margin-bottom: 14px; }
+.batch-note { margin: 8px 0; }
+.masked { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--grey); font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.auth-box > ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; list-style: disc; }
+.matches { display: grid; gap: 12px; margin: 0 0 14px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.matches legend { padding: 0 6px; font-weight: 600; }
+.match { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.match .mini { margin-top: 8px; }
 .batch-facts { padding: 14px; border-radius: var(--radius-sm); background: var(--grey); }
 .id-card { justify-items: start; }
 .id-card .label { font-weight: 600; font-size: 0.875rem; }
