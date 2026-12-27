@@ -53,6 +53,24 @@ export const batchGroup = (v) => { const p = batchParts(v); return p ? `B${p.bat
 const age = (v) => (batchParts(v) ? 0 : /^\d+$/.test(v) ? 2 : 1);
 export const compareBatch = (a, b) => age(a) - age(b) || String(a).localeCompare(String(b), 'en', { numeric: true });
 
+/**
+ * The batch a person means when they type it at registration. "Batch-11", "11th batch", "B11" and "১১" are all 11,
+ * "Batch 1, Section 3" and "b1 s3" are B1S3. `numbers` are the batches that exist.
+ * Returns { number, known, sections }, or null when it cannot be a batch. `sections`: batch 1 exists only as B1S1, B1S2.
+ */
+export function findBatch(numbers, typed) {
+  const s = clean(typed).replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x9e6).toUpperCase()
+    .replace(/^PGD[\s-]*GB[\s,.:-]*/, '').replace(/^BATCH[\s.:#-]*(?:(?:NUMBER|NO)[\s.:#-]*)?/, '').replace(/[\s-]*BATCH$/, '').replace(/^(\d+)\.0+$/, '$1');
+  const short = (v) => String(v).replace(/[\s-]+/g, ''), key = short(s), same = numbers.find((n) => short(n) === key);
+  if (same !== undefined) return { number: same, known: true, sections: [] };
+  const part = /^B?[\s-]*0*(\d{1,3})[\s,.-]*(?:SECTION|SEC|S)[\s.:-]*0*(\d{1,2})$/.exec(s), plain = /^B?0*(\d+)(?:ST|ND|RD|TH)?$/.exec(key);
+  // A longer number is a roll number or a year.
+  const number = part ? `B${part[1]}S${part[2]}` : plain ? (plain[1].length < 4 && Number(plain[1])) || null : batchKey(key);
+  if (!number) return null;
+  return { number, known: numbers.includes(number), sections: numbers.filter((n) => batchParts(n)?.batch === number) };
+}
+export const BATCH_HELP = 'Write your batch number, such as 16. A roll number or a year does not work here';
+
 /* ---------- names and search ---------- */
 
 /** Words before a name that say nothing about which person it is. They stay in the name itself. */
@@ -73,6 +91,16 @@ export const compareName = (a, b) => mainName(a).localeCompare(mainName(b), 'en'
 
 /** Text for searching: "Md. Rahim" = "Md Rahim", "L.P.P" = "LPP", "batch-5" = "batch 5", "merchandizer" = "merchandiser". */
 export const fold = (v) => clean(lower(v).replace(/(\p{L}{2,})\.(?=\p{L})/gu, '$1 ').replace(/[.'’]/g, '').replace(/[-_/]/g, ' ').replace(/iz(?=[aei])/g, 'is').replace(/\bpgd gb\b/g, 'pgdgb'));
+
+/** For comparing Student IDs (roll numbers): spaces, hyphens and Bangla digits make no difference. */
+export const studentKey = (v) => clean(v).replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x9e6).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+const COMMON_MAIL = /^(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|me|aol|proton|protonmail)\.(com|me|net|co\.uk|co\.in|in)$/;
+/** "s•••@gmail.com": enough to recognise the own address, and never its length. A private domain can hold a name or an employer, so it is hidden too. */
+export function maskEmail(email) {
+  const [, first, domain] = /^(.).*@(.+)$/.exec(normEmail(email)) || [];
+  return !first ? '' : `${first}•••@${COMMON_MAIL.test(domain) ? domain : `•••.${domain.split('.').pop()}`}`;
+}
 
 export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 254;
 export const isPhone = (v) => /^\+[1-9]\d{8,14}$/.test(v);
