@@ -38,7 +38,7 @@ export async function overview(el, params, me) {
     <div class="grid-2">
       <section class="card"><h2>Alumni by batch</h2><p class="muted small">Select a bar to list the members.</p><div id="c-batch"></div></section>
       <section class="card"><h2>Alumni by industry</h2><p class="muted small">Members who stated an industry.</p><div id="c-industry"></div></section>
-      ${s.byAge ? html`<section class="card"><h2>Alumni by age</h2><p class="muted small">Worked out from the date of birth, where someone has added it.</p><div id="c-age"></div></section>` : ''}
+      ${s.byAge ? html`<section class="card"><h2>Alumni by age</h2><p class="muted small">Worked out from the date of birth or the birth year, where someone has added it.</p><div id="c-age"></div></section>` : ''}
       <section class="card"><h2>Alumni by company</h2><p class="muted small">Ten largest current employers.</p><div id="c-company"></div></section>
       <section class="card"><h2>Profile completion</h2><p class="muted small">Number of profiles at each level. The average is ${s.averageCompletion}%.</p><div id="c-completion"></div></section>
       <section class="card span-2"><h2>Registration growth</h2><p class="muted small">Total verified members over the last 12 months.</p><div id="c-growth"></div></section>

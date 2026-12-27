@@ -40,7 +40,7 @@ export async function rolesTab(el) {
     const done = await dialog({
       title: `Admin level for ${u.fullName}`,
       body: html`<form novalidate><fieldset class="levels"><legend class="sr">Level</legend>${ADMIN_LEVELS.map((level) => html`<label class="check"><input type="radio" name="role" value="${level}" ${u.role === level ? html`checked` : ''}><span><strong>${ROLE_LABEL[level]}</strong><span class="muted small block">${levelInfo(level)}</span></span></label>`)}</fieldset>
-        <p class="small">Every level sees email addresses and phone numbers. An Admin Member does not see date of birth, age, gender, address, CGPA and personal social media.</p>
+        <p class="small">Every level sees email addresses and phone numbers. An Admin Member does not see date of birth, birth year, age, gender, address, CGPA, education results and personal social media.</p>
         <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Save level</button></div></form>`,
       setup: (d, close) => onSubmit($('form', d), async ({ role }) => {
         if (!role) { toast('Choose a level first.', 'error'); return; }

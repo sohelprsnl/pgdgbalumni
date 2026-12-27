@@ -2,11 +2,12 @@ import { api } from '../../api.js';
 import { APP, ROLE_LABEL, STATUS_LABEL } from '../../config.js';
 import { fileDate, saveFile } from '../../core/download.js';
 import { FIELDS, SECTIONS, SECTION_TITLE } from '../../core/fields.js';
+import { departmentGroups, roleGroups } from '../../core/choices.js';
 import { AGE_GROUPS, batchName, displayValue, fmtDateTime, plural } from '../../core/format.js';
 import { $, debounce, html, on, render } from '../../core/html.js';
 import { WA, waStatus } from '../../core/whatsapp.js';
 import { buildXlsx } from '../../core/xlsx.js';
-import { ADD, addableOptions, avatar, confirmBox, dialog, empty, fieldInput, linkWhatsApp, onSubmit, options, pager, run, statusBadge, toast, waButton } from '../../ui/components.js';
+import { ADD, addableOptions, avatar, confirmBox, dialog, empty, fieldInput, groupedOptions, linkBirth, linkWhatsApp, onSubmit, options, pager, run, statusBadge, toast, waButton } from '../../ui/components.js';
 import { batchPanel, linkBatch } from '../../ui/batch.js';
 import { collect, educationItem, historyPlaceholder, jobItem, mountHistory } from '../../ui/history.js';
 import { icon } from '../../ui/icons.js';
@@ -53,6 +54,7 @@ export async function memberForm(id) {
     setup: (d, close) => {
       linkBatch($('form', d), lists.batchInfo);
       linkWhatsApp($('form', d));
+      linkBirth($('form', d));
       mountHistory($('form', d), m, lists);
       enableAdd($('form', d), lists);
       onSubmit($('form', d), async (v) => { await api.admin.saveMember(id, collect(v)); close(true); toast(id ? 'Changes saved.' : 'Member added.'); });
@@ -68,9 +70,9 @@ async function viewMember(id, mayEdit) {
     title: m.fullName, wide: true,
     body: html`<p class="muted">${m.memberNo}, ${STATUS_LABEL[m.status].toLowerCase()}${m.role && m.role !== 'member' ? `, ${ROLE_LABEL[m.role]}` : ''}</p>${SECTIONS.map((s) => {
       const items = { Professional: (m.jobs || []).map(jobItem), Education: (m.education || []).map(educationItem) }[s] || [];
-      const rows = FIELDS.filter((f) => f.section === s && (!f.derived || f.name === 'age') && !['photo', 'jobs', 'education'].includes(f.name)).map((f) => [f.label, text(f)]).filter(([, v]) => v);
+      const rows = FIELDS.filter((f) => f.section === s && (!f.derived || f.name === 'age') && !['photo', 'jobs', 'education', m.dob ? 'birthYear' : ''].includes(f.name)).map((f) => [f.label, text(f)]).filter(([, v]) => v);
       return items.length || rows.length ? html`<h3>${SECTION_TITLE[s]}</h3>${items.length ? html`<ul class="entries">${items}</ul>` : ''}${rows.length ? html`<dl class="facts">${rows.map(([label, v]) => html`<div><dt>${label}</dt><dd>${v}</dd></div>`)}</dl>` : ''}` : '';
-    })}<div class="actions">${waButton(m, 'Message on WhatsApp')}<button type="button" class="btn" data-close>Close</button></div>${mayEdit ? '' : html`<p class="small muted">Private details such as date of birth, age and address are not shown at your level.</p>`}`,
+    })}<div class="actions">${waButton(m, 'Message on WhatsApp')}<button type="button" class="btn" data-close>Close</button></div>${mayEdit ? '' : html`<p class="small muted">Private details such as birth date, results and address are not shown at your level.</p>`}`,
   });
 }
 
@@ -88,7 +90,9 @@ export async function membersTab(el, params, me) {
       <div class="field"><label for="m-batch">Batch</label><select id="m-batch" name="batch">${options(lists.batches.map((b) => [b, batchName(b)]), filters.batch, 'All')}</select></div>
       <div class="field"><label for="m-company">Company</label><select id="m-company" name="company">${addableOptions(lists.shared.company, filters.company, 'All')}</select></div>
       <div class="field"><label for="m-designation">Designation</label><select id="m-designation" name="designation">${options(lists.shared.designation, filters.designation, 'All')}</select></div>
+      <div class="field"><label for="m-position">Position or role</label><select id="m-position" name="position">${groupedOptions(roleGroups(lists), filters.position, 'All')}</select></div>
       <div class="field"><label for="m-industry">Industry</label><select id="m-industry" name="industry">${addableOptions(lists.shared.industry, filters.industry, 'All')}</select></div>
+      <div class="field"><label for="m-department">Department</label><select id="m-department" name="department">${groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All')}</select></div>
       <div class="field"><label for="m-location">City or country</label><select id="m-location" name="location">${options([...new Set([...lists.shared.city, ...lists.shared.country])], filters.location, 'All')}</select></div>
       <div class="field"><label for="m-completion">Profile</label><select id="m-completion" name="completion">${options(PROFILE, filters.completion, 'All')}</select></div>
       <div class="field"><label for="m-whatsapp">WhatsApp</label><select id="m-whatsapp" name="whatsapp">${options(WA_CHOICES, filters.whatsapp, 'All')}</select></div>
@@ -118,9 +122,10 @@ export async function membersTab(el, params, me) {
   };
   const refresh = debounce(() => run(null, update), 180);
   form.addEventListener('submit', (e) => e.preventDefault());
-  enableFilterAdd(form, { company: [['company', 'Company']], industry: [['industry', 'Industry']] }, filters, () => { page = 1; refresh(); });
-  on(el, 'click', '[data-clear]', () => { for (const k of FILTERS) filters[k] = form.elements[k].value = ''; page = 1; run(null, update); });
-  form.addEventListener('input', (e) => { if (e.target.value === ADD) return; filters[e.target.name] = e.target.value; page = 1; refresh(); });
+  const sortDepartments = () => render(form.elements.department, groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All')); // those of the industry first
+  enableFilterAdd(form, { company: [['company', 'Company']], position: [['position', 'Position or role']], industry: [['industry', 'Industry']], department: [['department', 'Department']] }, filters, () => { sortDepartments(); page = 1; refresh(); });
+  on(el, 'click', '[data-clear]', () => { for (const k of FILTERS) filters[k] = form.elements[k].value = ''; sortDepartments(); page = 1; run(null, update); });
+  form.addEventListener('input', (e) => { if (e.target.value === ADD) return; filters[e.target.name] = e.target.value; if (e.target.name === 'industry') sortDepartments(); page = 1; refresh(); });
   on(el, 'click', '[data-page]', (e, b) => { page = Number(b.dataset.page); run(b, update); });
   on(el, 'click', '[data-add]', async () => { if (await memberForm(null)) update(); });
   on(el, 'click', '[data-edit]', (e, b) => run(b, async () => { if (await memberForm(b.dataset.edit)) await update(); }));
