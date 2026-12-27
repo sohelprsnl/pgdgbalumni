@@ -1,6 +1,7 @@
 import { api } from '../../api.js';
 import { APP, ROLE_LABEL, STATUS_LABEL } from '../../config.js';
 import { fileDate, saveFile } from '../../core/download.js';
+import { ACHIEVEMENTS } from '../../core/extras.js';
 import { FIELDS, SECTIONS, SECTION_TITLE } from '../../core/fields.js';
 import { departmentGroups, designationGroups } from '../../core/choices.js';
 import { AGE_GROUPS, batchName, displayValue, fmtDateTime, plural } from '../../core/format.js';
@@ -9,7 +10,7 @@ import { WA, waStatus } from '../../core/whatsapp.js';
 import { buildXlsx } from '../../core/xlsx.js';
 import { ADD, addableOptions, avatar, confirmBox, dialog, empty, fieldInput, groupedOptions, linkBirth, linkWhatsApp, onSubmit, options, pager, run, statusBadge, toast, waButton } from '../../ui/components.js';
 import { batchPanel, linkBatch } from '../../ui/batch.js';
-import { collect, educationItem, historyPlaceholder, jobItem, mountHistory } from '../../ui/history.js';
+import { collect, educationItem, extraList, extraPlaceholder, historyPlaceholder, jobItem, linkRows, mountHistory } from '../../ui/history.js';
 import { icon } from '../../ui/icons.js';
 import { enableAdd, enableFilterAdd } from '../../ui/lists.js';
 
@@ -49,7 +50,7 @@ export async function memberForm(id) {
   return dialog({
     title: id ? `Edit ${m.fullName}` : 'Add member', wide: true,
     body: html`<form novalidate><p class="muted">${id ? `${m.memberNo}, ${STATUS_LABEL[m.status].toLowerCase()}` : 'The record starts as an unclaimed profile. The member then claims it with the email or mobile number you enter.'}</p>
-      ${SECTIONS.map((s) => html`<h3>${SECTION_TITLE[s]}</h3>${{ Professional: historyPlaceholder('jobs'), Education: historyPlaceholder('education') }[s] || ''}<div class="form-grid">${FIELDS.filter((f) => f.section === s && !f.fromBatch && !f.derived && !['photo', 'jobs', 'education'].includes(f.name)).map((f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists))}${s === 'Academic' ? batchPanel() : ''}</div>`)}
+      ${SECTIONS.map((s) => html`<h3>${SECTION_TITLE[s]}</h3>${{ Professional: historyPlaceholder('jobs'), Education: historyPlaceholder('education'), Achievements: ACHIEVEMENTS.map(extraPlaceholder) }[s] || ''}<div class="form-grid">${FIELDS.filter((f) => f.section === s && !f.fromBatch && !f.derived && f.type !== 'entries' && !['photo', 'jobs', 'education'].includes(f.name)).map((f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists))}${s === 'Academic' ? batchPanel() : ''}</div>${s === 'Contact' ? extraPlaceholder('links') : ''}`)}
       <div class="actions sticky-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">${id ? 'Save changes' : 'Add member'}</button></div></form>`,
     setup: (d, close) => {
       linkBatch($('form', d), lists.batchInfo);
@@ -70,8 +71,10 @@ async function viewMember(id, mayEdit) {
     title: m.fullName, wide: true,
     body: html`<p class="muted">${m.memberNo}, ${STATUS_LABEL[m.status].toLowerCase()}${m.role && m.role !== 'member' ? `, ${ROLE_LABEL[m.role]}` : ''}</p>${SECTIONS.map((s) => {
       const items = { Professional: (m.jobs || []).map(jobItem), Education: (m.education || []).map(educationItem) }[s] || [];
-      const rows = FIELDS.filter((f) => f.section === s && (!f.derived || f.name === 'age') && !['photo', 'jobs', 'education', m.dob ? 'birthYear' : ''].includes(f.name)).map((f) => [f.label, text(f)]).filter(([, v]) => v);
-      return items.length || rows.length ? html`<h3>${SECTION_TITLE[s]}</h3>${items.length ? html`<ul class="entries">${items}</ul>` : ''}${rows.length ? html`<dl class="facts">${rows.map(([label, v]) => html`<div><dt>${label}</dt><dd>${v}</dd></div>`)}</dl>` : ''}` : '';
+      const more = s === 'Achievements' ? ACHIEVEMENTS.map((k) => extraList(k, m[k])).filter(Boolean) : [], links = s === 'Contact' ? linkRows(m.links) : [];
+      const rows = FIELDS.filter((f) => f.section === s && f.type !== 'entries' && (!f.derived || f.name === 'age') && !['photo', 'jobs', 'education', m.dob ? 'birthYear' : ''].includes(f.name)).map((f) => [f.label, text(f)]).filter(([, v]) => v);
+      if (more.length) return html`${more}`;
+      return items.length || rows.length || links.length ? html`<h3>${SECTION_TITLE[s]}</h3>${items.length ? html`<ul class="entries">${items}</ul>` : ''}${rows.length || links.length ? html`<dl class="facts">${rows.map(([label, v]) => html`<div><dt>${label}</dt><dd>${v}</dd></div>`)}${links}</dl>` : ''}` : '';
     })}<div class="actions">${waButton(m, 'Message on WhatsApp')}<button type="button" class="btn" data-close>Close</button></div>${mayEdit ? '' : html`<p class="small muted">Private details such as birth date, results and address are not shown at your level.</p>`}`,
   });
 }
