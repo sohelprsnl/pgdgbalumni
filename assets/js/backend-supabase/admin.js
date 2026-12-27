@@ -1,8 +1,9 @@
 /** Functions for administrators. The database checks the level of the person on every call and writes the log. */
 import { PROGRAMS, ROLE, STATUS_LABEL } from '../config.js';
 import { cvKeys, cvModel } from '../core/cv.js';
+import { EXTRA_KINDS } from '../core/extras.js';
 import { FIELDS, SECTIONS, isFilled } from '../core/fields.js';
-import { AGE_GROUPS, batchKey, batchName, clean, parseDate } from '../core/format.js';
+import { AGE_GROUPS, batchKey, batchName, clean, displayValue, parseDate } from '../core/format.js';
 import { educationFull, fmtMonth, jobText, jobsFromColumns } from '../core/history.js';
 import { plainKey } from '../core/names.js';
 import { WA, followNumber, waStatus } from '../core/whatsapp.js';
@@ -88,6 +89,7 @@ export async function deleteMember(id) { await removeListed(await rpc('admin_del
 const EXPORT_VALUE = {
   jobs: (m) => m.jobs.map(jobText).join(' | '), education: (m) => m.education.map(educationFull).join(' | '),
   joiningDate: (m) => fmtMonth(m.joiningDate), whatsappStatus: (m) => (m.whatsapp ? waStatus(m) : ''), skills: (m) => (m.skills || []).join(', '),
+  ...Object.fromEntries(EXTRA_KINDS.map((k) => [k, (m) => displayValue(k, m[k])])),
 };
 
 export async function exportMembers(filters = {}, sections = SECTIONS) {

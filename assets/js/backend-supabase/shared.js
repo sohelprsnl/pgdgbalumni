@@ -3,6 +3,7 @@
  * The database checks everything again, so nothing here is a protection.
  */
 import { clearName, isSchoolSubject } from '../core/choices.js';
+import { EXTRAS, checkExtra } from '../core/extras.js';
 import { checkEducation, checkJobs } from '../core/history.js';
 import { checkField, clean, lower } from '../core/format.js';
 import { bestSpelling, isNear } from '../core/names.js';
@@ -20,7 +21,7 @@ export function cleanPatch(patch, allowed) {
   const values = {}, errors = {};
   for (const [name, input] of Object.entries(patch)) {
     if (!allowed.includes(name)) continue;
-    const list = { jobs: checkJobs, education: checkEducation }[name]?.(input);
+    const list = EXTRAS[name] ? checkExtra(name, input) : { jobs: checkJobs, education: checkEducation }[name]?.(input);
     if (list) { values[name] = list.value; Object.assign(errors, list.errors); continue; }
     const { value, error } = checkField(name, input);
     if (error) errors[name] = error;
