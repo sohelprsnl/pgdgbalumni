@@ -12,8 +12,8 @@ import { guessMapping } from './backend/importer.js';
 export const api = {
   auth: {
     login: auth.login, logout: auth.logout, register: auth.register, verifyEmail: auth.verifyEmail, resendCode: auth.resendCode, submitIdCard: auth.submitIdCard,
-    startClaim: auth.startClaim, verifyClaim: auth.verifyClaim, completeClaim: auth.completeClaim, requestClaimHelp: auth.requestClaimHelp,
-    startReset: auth.startReset, completeReset: auth.completeReset, changePassword: auth.changePassword, publicOptions: auth.publicOptions,
+    findByStudentId: auth.findByStudentId, startClaim: auth.startClaim, verifyClaim: auth.verifyClaim, completeClaim: auth.completeClaim, requestClaimHelp: auth.requestClaimHelp,
+    startReset: auth.startReset, verifyReset: auth.verifyReset, completeReset: auth.completeReset, changePassword: auth.changePassword, publicOptions: auth.publicOptions,
   },
   members: {
     me: members.me, updateMe: members.updateMe, updateVisibility: members.updateVisibility,
