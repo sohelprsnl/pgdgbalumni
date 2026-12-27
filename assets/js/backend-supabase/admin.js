@@ -2,7 +2,7 @@
 import { PROGRAMS, ROLE, STATUS_LABEL } from '../config.js';
 import { FIELDS, SECTIONS, isFilled } from '../core/fields.js';
 import { AGE_GROUPS, batchKey, batchName, clean, parseDate } from '../core/format.js';
-import { educationText, fmtMonth, jobText, jobsFromColumns } from '../core/history.js';
+import { educationFull, fmtMonth, jobText, jobsFromColumns } from '../core/history.js';
 import { plainKey } from '../core/names.js';
 import { WA, followNumber, waStatus } from '../core/whatsapp.js';
 import { analyse } from '../backend/importer.js';
@@ -28,7 +28,7 @@ export async function stats() {
 /* ---------- members ---------- */
 
 /** The filters of the member list, with the names used in an export. */
-export const FILTER_LABEL = { q: 'Search', status: 'Status', program: 'Program', batch: 'Batch', company: 'Company', designation: 'Designation', industry: 'Industry', location: 'City or country', completion: 'Profile', whatsapp: 'WhatsApp', age: 'Age' };
+export const FILTER_LABEL = { q: 'Search', status: 'Status', program: 'Program', batch: 'Batch', company: 'Company', designation: 'Designation', position: 'Position or role', department: 'Department', industry: 'Industry', location: 'City or country', completion: 'Profile', whatsapp: 'WhatsApp', age: 'Age' };
 
 export async function listMembers(filters, page = 1, size = 25) {
   const r = await rpc('admin_list_members', { p_filters: used(filters), p_page: page, p_size: size });
@@ -76,13 +76,13 @@ export async function deleteMember(id) { await removeListed(await rpc('admin_del
 
 /** Values that need more than the field itself in an export. Everything else is written as it is stored. */
 const EXPORT_VALUE = {
-  jobs: (m) => m.jobs.map(jobText).join(' | '), education: (m) => m.education.map(educationText).join(' | '),
+  jobs: (m) => m.jobs.map(jobText).join(' | '), education: (m) => m.education.map(educationFull).join(' | '),
   joiningDate: (m) => fmtMonth(m.joiningDate), whatsappStatus: (m) => (m.whatsapp ? waStatus(m) : ''), skills: (m) => (m.skills || []).join(', '),
 };
 
 export async function exportMembers(filters = {}, sections = SECTIONS) {
   const [members, { member }] = await Promise.all([rpc('admin_export', { p_filters: used(filters), p_columns: sections.length < SECTIONS.length ? `Columns: ${sections.join(', ') || 'names only'}` : '' }), me()]);
-  const fields = FIELDS.filter((f) => f.name !== 'fullName' && sections.includes(f.section) && !['photo', 'moreJobs', 'institution'].includes(f.name));
+  const fields = FIELDS.filter((f) => f.name !== 'fullName' && sections.includes(f.section) && !['photo', 'moreJobs', 'institution', 'birthday'].includes(f.name));
   return {
     count: members.length, by: member.fullName, at: new Date().toISOString(),
     columns: [{ label: 'Member ID' }, { label: 'Full name' }, { label: 'Status' }, ...fields.map((f) => ({ label: f.label, type: f.type === 'date' ? 'date' : 'text' })), { label: 'Member since', type: 'date' }],

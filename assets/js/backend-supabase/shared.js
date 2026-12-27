@@ -2,15 +2,17 @@
  * Checks and helpers that several online modules use. They give quick, clear messages next to a field.
  * The database checks everything again, so nothing here is a protection.
  */
+import { clearName, isSchoolSubject } from '../core/choices.js';
 import { checkEducation, checkJobs } from '../core/history.js';
 import { checkField, clean, lower } from '../core/format.js';
-import { bestSpelling, findName, isNear } from '../core/names.js';
+import { bestSpelling, isNear } from '../core/names.js';
 import { AppError, rpc, stopOn } from './client.js';
 
 export const LIST_LABEL = {
   industry: 'Industry', designation: 'Designation', department: 'Department', city: 'City', country: 'Country',
   program: 'Program', degree: 'Degree', institute: 'Institute', company: 'Company',
   position: 'Position or role', subject: 'Subject', skill: 'Skill', office: 'Office location',
+  group: 'Group', board: 'Education board',
 };
 
 /** Validates a set of field values and leaves out every field that is not allowed. */
@@ -34,7 +36,7 @@ export const formOptions = () => rpc('form_options');
 
 /** The interface of backend/lists.js, which importer.js uses. tools/build-online.ps1 points it here. */
 export const names = (options, kind) => options.shared[kind] || [];
-export const mainName = (options, kind, value) => findName(kind, names(options, kind), options.aliases?.[kind], value);
+export const mainName = (options, kind, value) => clearName(kind, names(options, kind), options.aliases?.[kind], value);
 
 /** Program and industry are chosen from a menu, so they have to be in the list already. */
 export function checkLists(options, values) {
@@ -51,7 +53,10 @@ export function checkLists(options, values) {
 export function linkNames(options, m) {
   const same = (kind, v) => (v ? mainName(options, kind, v) || v : v);
   for (const j of m.jobs || []) for (const kind of ['company', 'designation', 'position', 'department']) j[kind] = same(kind, j[kind]);
-  for (const e of m.education || []) for (const kind of ['degree', 'subject', 'institute']) e[kind] = same(kind, e[kind]);
+  for (const e of m.education || []) {
+    for (const kind of ['degree', 'subject', 'institute', 'group', 'board']) e[kind] = same(kind, e[kind]);
+    if (e.subjects?.length) e.subjects = [...new Set(e.subjects.map((s) => (isSchoolSubject(s) ? s : same('subject', s))))];
+  }
   for (const kind of ['city', 'country']) if (kind in m) m[kind] = same(kind, m[kind]);
   if ('officeLocation' in m) m.officeLocation = same('office', m.officeLocation);
   if (Array.isArray(m.skills)) m.skills = [...new Set(m.skills.map((s) => same('skill', s)))];
