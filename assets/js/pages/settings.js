@@ -15,7 +15,8 @@ if (shell) {
   const row = (c) => {
     const s = me.sharing[c.key];
     const needs = s.wanted && s.completed && !s.on && c.needs && CATEGORIES.find((x) => x.key === c.needs);
-    const note = needs ? `Hidden, because it only shows together with your ${inline(needs.label)}` : !s.completed ? html`Not filled in yet, so this has no effect. <a href="profile.html?edit=1">Add it</a>`
+    const note = c.switchOnly && !s.completed ? (s.wanted ? 'You have not added any yet. While this is on, you see them on other profiles' : 'Hidden. You do not see them on other profiles either')
+      : needs ? `Hidden, because it only shows together with your ${inline(needs.label)}` : !s.completed ? html`Not filled in yet, so this has no effect. <a href="profile.html?edit=1">Add it</a>`
       : s.on ? (s.consentAt ? `Shared since ${fmtDate(s.consentAt)}` : 'Shared')
         : 'Hidden';
     return html`<li class="toggle-row"><span class="grow"><label for="v-${c.key}"><strong>${c.label}</strong></label><span class="small muted block">${note}</span></span>
