@@ -112,10 +112,10 @@ const seen = new Map();
 
 /** The link to the photo works for one minute. Opening it is recorded. */
 export async function reviewRegistration(id) {
-  const { path, at, member } = await card(id), image = (await signedLinks('id-cards', [path], { seconds: 60 })).get(path);
+  const { path, ...rest } = await card(id), image = (await signedLinks('id-cards', [path], { seconds: 60 })).get(path);
   if (!image) throw new AppError('The ID card photo could not be opened. Please try again.');
   seen.set(id, path);
-  return { image, at, member };
+  return { image, ...rest }; // at, member, batches, matches, canJoin
 }
 
 export async function askNewCard(id, reason) {
@@ -128,8 +128,12 @@ export async function askNewCard(id, reason) {
   if (path) await removeFiles('id-cards', [path]);
 }
 
-export async function resolveRequest(id, approve, { memberId, cardChecked } = {}) {
-  await removeListed(await rpc('admin_resolve_request', { p_request: id, p_approve: approve, p_member: memberId || null, p_card_checked: cardChecked === true }));
+/**
+ * `batchNumber`: the batch the administrator confirmed. Without it the database takes the one the person typed.
+ * `joinId`: the existing record of this person. Its details and member ID go to the new login, together with the approval or not at all.
+ */
+export async function resolveRequest(id, approve, { memberId, cardChecked, batchNumber, joinId } = {}) {
+  await removeListed(await rpc('admin_resolve_request', { p_request: id, p_approve: approve, p_member: memberId || null, p_card_checked: cardChecked === true, p_batch: batchNumber ? String(batchNumber) : null, p_join: joinId || null }));
 }
 
 /* ---------- import ---------- */

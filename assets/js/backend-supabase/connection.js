@@ -6,4 +6,4 @@
 export const PROJECT_URL = 'https://fsbfbfxypsunrqpkahdz.supabase.co';
 export const PUBLISHABLE_KEY = 'sb_publishable_KLS-H_-nzTTzT07GnFfvog_3yGu4GMT';
 /** The public site key of Cloudflare Turnstile. Empty: no protection against robots. */
-export const CAPTCHA_KEY = '';
+export const CAPTCHA_KEY = '0x4AAAAAAHD3zTUvRFPYQPhf';

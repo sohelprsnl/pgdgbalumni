@@ -6,7 +6,7 @@
  * that is not saved until the step is finished.
  */
 import { STATUS } from '../config.js';
-import { checkField, clean, isEmail, normEmail, passwordProblem } from '../core/format.js';
+import { BATCH_HELP, checkField, clean, findBatch, isEmail, normEmail, passwordProblem, studentKey } from '../core/format.js';
 import { AppError, auth, rpc, session, stopOn, toBlob, toSession, upload } from './client.js';
 
 const tickets = new Map();
@@ -99,11 +99,16 @@ const sendCard = (s, image, token) => upload('id-cards', `${s.user.id}/card.jpg`
 
 export async function register(form) {
   const errors = {}, values = {};
-  for (const [key, field] of [['fullName', 'fullName'], ['email', 'personalEmail'], ['mobile', 'mobile'], ['batchNumber', 'batchNumber']]) {
+  for (const [key, field] of [['fullName', 'fullName'], ['email', 'personalEmail'], ['mobile', 'mobile']]) {
     const { value, error } = checkField(field, form[key]);
     values[key] = value;
     if (error || !value) errors[key] = error || 'This is required';
   }
+  // A batch that is not in the list is accepted. It waits with the request until an administrator approves the person.
+  const batch = findBatch((await publicOptions()).batches.map((b) => b.number), form.batchNumber);
+  if (!batch) errors.batchNumber = clean(form.batchNumber) ? BATCH_HELP : 'This is required';
+  const student = checkField('rollNumber', form.studentId);
+  if (student.error) errors.studentId = student.error;
   const pw = passwordProblem(form.password);
   if (pw) errors.password = pw;
   if (form.password !== form.confirm) errors.confirm = 'The two passwords do not match';
@@ -112,7 +117,7 @@ export async function register(form) {
   stopOn(errors);
 
   // Kept with the login until the email is verified, so the person can also finish on another day or device.
-  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: values.batchNumber, program: form.program || '' };
+  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: batch.number, program: form.program || '', studentId: student.value || '' };
   const user = await auth('signup', { email: values.email, password: form.password, data: { registration } });
   // The email has a login already, for example from a claim that found no profile. A code shows that it is the same person.
   // Then a login without a profile goes on with this registration, and someone with a profile is simply logged in.
@@ -127,7 +132,7 @@ async function finishRegistration(s, form) {
   if (form.password) await setPassword(token, { password: form.password });
   if (form.idCard) await sendCard(s, form.idCard, token);
   try {
-    await rpc('register_profile', { p_name: form.fullName, p_mobile: form.mobile, p_batch: String(form.batchNumber), p_program: form.program || null }, { token });
+    await rpc('register_profile', { p_name: form.fullName, p_mobile: form.mobile, p_batch: String(form.batchNumber), p_program: form.program || null, p_student_id: form.studentId || null }, { token });
   } catch (e) {
     if (e.code !== 'duplicate') throw e;
     await rpc('claim_profile', {}, { token }); // the verified email belongs to a record that is waiting: it is the same person
@@ -144,6 +149,16 @@ export async function submitIdCard(image) {
 }
 
 /* ---------- claiming an existing profile ---------- */
+
+/**
+ * For someone who forgot which email is in the record. Returns the masked addresses of unclaimed profiles with this Student ID, at most three.
+ * The database makes them and limits the tries, so the full address never comes here.
+ */
+export async function findByStudentId(input) {
+  const id = studentKey(input);
+  if (id.length < 3 || id.length > 30) stopOn({ studentId: 'Enter your complete Student ID' });
+  return rpc('find_by_student_id', { p_student_id: id }, { token: null });
+}
 
 export async function startClaim(identifier) {
   const email = normEmail(identifier);
@@ -195,10 +210,16 @@ export async function startReset(input) {
   return { ticket: open({ purpose: 'reset', email }), to: email };
 }
 
-export async function completeReset(ticket, { code, password, confirm }) {
-  assertPassword(password, confirm);
+/** Checks the code before the person chooses a new password. */
+export async function verifyReset(ticket, code) {
   const t = step(ticket, 'reset');
   t.answer ||= await verify('recovery', t.email, code);
+}
+
+export async function completeReset(ticket, { password, confirm }) {
+  assertPassword(password, confirm);
+  const t = step(ticket, 'reset');
+  if (!t.answer) throw new AppError('This step has expired. Request a new code.', 'expired');
   await setPassword(t.answer.access_token, { password });
   await auth('logout?scope=global', undefined, { token: t.answer.access_token }).catch(() => {}); // whoever knew the old password is out
   tickets.delete(ticket);
