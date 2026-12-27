@@ -28,6 +28,7 @@ const TEXT_FIELDS = ['fullName', 'company', 'designation', 'industry', 'city', '
 
 function haystack(v) {
   const parts = TEXT_FIELDS.map((f) => v[f]).flat().filter(isFilled);
+  for (const e of [...(v.specialSkills || []), ...(v.projects || []), ...(v.certificates || [])]) parts.push(e.name, ...(e.skills || []));
   for (const j of v.moreJobs || []) parts.push(j.company, j.designation);
   for (const c of [v.company, ...(v.moreJobs || []).map((j) => j.company)]) if (c) parts.push(plainKey(c)); // "hameem" finds Ha-Meem Group
   if (isFilled(v.batchNumber)) parts.push(`batch ${v.batchNumber}`, batchName(v.batchNumber));

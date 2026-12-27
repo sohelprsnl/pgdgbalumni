@@ -8,6 +8,7 @@
  *   4. the viewer has completed the same category and shares it too
  *   5. for sensitive categories, "shares" also needs a recorded consent, on both sides
  *   6. a category that needs another one (age needs the birth year) shows only while both are shared
+ *   7. for the lists that few people have (`switchOnly`, such as publications), the viewer needs the switch on but no entry
  * The name is always visible between verified members. Members always see their own data.
  *
  * A Main Admin (`main`) keeps the overview: the categories that are on at first and not sensitive need not be shared
@@ -35,7 +36,7 @@ export function shares(member, key) {
 }
 
 const isOrdinary = (key) => CATEGORY[key].on && !CATEGORY[key].sensitive;
-const opens = (viewer, key, main) => shares(viewer, key) || (main && isOrdinary(key));
+const opens = (viewer, key, main) => shares(viewer, key) || (CATEGORY[key].switchOnly && viewer.visibility?.[key] === true) || (main && isOrdinary(key));
 
 export function canView(viewer, target, key, main = false) {
   if (viewer.id === target.id) return true;
@@ -82,7 +83,7 @@ export function lockedFor(viewer, main = false) {
   return CATEGORIES.filter((c) => !opens(viewer, c.key, main)).map((c) => ({
     key: c.key,
     label: c.label,
-    reason: hasCompleted(viewer, c.key) ? 'not_shared' : 'not_completed',
+    reason: c.switchOnly || hasCompleted(viewer, c.key) ? 'not_shared' : 'not_completed',
   }));
 }
 
