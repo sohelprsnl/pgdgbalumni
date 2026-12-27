@@ -1,5 +1,6 @@
 /** Functions for administrators. The database checks the level of the person on every call and writes the log. */
 import { PROGRAMS, ROLE, STATUS_LABEL } from '../config.js';
+import { cvKeys, cvModel } from '../core/cv.js';
 import { FIELDS, SECTIONS, isFilled } from '../core/fields.js';
 import { AGE_GROUPS, batchKey, batchName, clean, parseDate } from '../core/format.js';
 import { educationFull, fmtMonth, jobText, jobsFromColumns } from '../core/history.js';
@@ -28,11 +29,11 @@ export async function stats() {
 /* ---------- members ---------- */
 
 /** The filters of the member list, with the names used in an export. */
-export const FILTER_LABEL = { q: 'Search', status: 'Status', program: 'Program', batch: 'Batch', company: 'Company', designation: 'Designation', position: 'Position or role', department: 'Department', industry: 'Industry', location: 'City or country', completion: 'Profile', whatsapp: 'WhatsApp', age: 'Age' };
+export const FILTER_LABEL = { q: 'Search', status: 'Status', program: 'Program', batch: 'Batch', company: 'Company', designation: 'Designation', department: 'Department', industry: 'Industry', location: 'City or country', completion: 'Profile', whatsapp: 'WhatsApp', age: 'Age' };
 
 export async function listMembers(filters, page = 1, size = 25) {
   const r = await rpc('admin_list_members', { p_filters: used(filters), p_page: page, p_size: size });
-  await withPhotos(r.items);
+  await withPhotos(r.items, { small: true });
   return r;
 }
 
@@ -41,6 +42,15 @@ export async function getMember(id) {
   await withPhotos([m]);
   return m;
 }
+
+/** The database sends only what a CV may show, so hidden details never reach the browser. */
+export async function memberCv(id) {
+  const { member, keys, claimed } = await rpc('admin_member_cv', { p_member: id });
+  await withPhotos([member]);
+  return { claimed, cv: cvModel(member, cvKeys(keys, claimed)) };
+}
+/** A CV leaves the app, so each one is recorded. */
+export const recordCv = (id, kind) => rpc('admin_cv_made', { p_member: id, p_kind: kind });
 
 const ADMIN_EDITABLE = FIELDS.filter((f) => !f.fromBatch && !f.derived && f.name !== 'photo').map((f) => f.name);
 
@@ -206,7 +216,7 @@ export async function nameGroups(kind) {
   const all = await rpc('admin_names');
   if (!all[kind]) throw new AppError('Unknown list.');
   const found = Object.fromEntries(Object.entries(all).map(([k, list]) => [k, similarGroups(k, list)]));
-  const order = ['company', 'designation', 'department', 'position', 'office', 'city', 'country', 'degree', 'subject', 'institute', 'skill'];
+  const order = ['company', 'designation', 'department', 'office', 'city', 'country', 'degree', 'subject', 'institute', 'skill'];
   return { groups: found[kind], kinds: order.map((k) => ({ kind: k, label: LIST_LABEL[k], open: found[k].length })), aliases: all[kind].aliases };
 }
 export const combineNames = (kind, list, main) => rpc('admin_combine_names', { p_kind: kind, p_names: list, p_main: main });

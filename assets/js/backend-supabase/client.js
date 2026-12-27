@@ -201,11 +201,25 @@ export async function signedLinks(bucket, paths, { seconds = LINK_SECONDS } = {}
   return found;
 }
 
-/** Replaces the path in `photo` with a link, for everyone in the list. */
-export async function withPhotos(people) {
-  const map = await signedLinks('avatars', people.map((p) => p?.photo));
-  for (const p of people) if (p?.photo) p.photo = map.get(p.photo) || '';
+/** The small copy of a picture lies beside it: "x/avatar.jpg" and "x/avatar-small.jpg". */
+export const smallPath = (path) => path.replace(/\.jpg$/, '-small.jpg');
+
+/**
+ * Replaces the path in `photo` with a link, for everyone in the list. Lists take the small copy, which saves most of the traffic.
+ * Pictures from before version 1.6.0 have none, so the link of the picture itself is asked for in the same request.
+ */
+export async function withPhotos(people, { small = false } = {}) {
+  const paths = people.map((p) => p?.photo).filter(Boolean), map = await signedLinks('avatars', small ? [...paths.map(smallPath), ...paths] : paths);
+  for (const p of people) if (p?.photo) p.photo = (small && map.get(smallPath(p.photo))) || map.get(p.photo) || '';
   return people;
+}
+
+/** A smaller JPEG of a picture, for lists. */
+export async function shrink(blob, width) {
+  const b = await createImageBitmap(blob), scale = Math.min(1, width / b.width), c = Object.assign(document.createElement('canvas'), { width: Math.round(b.width * scale), height: Math.round(b.height * scale) });
+  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  b.close();
+  return new Promise((done, fail) => { c.toBlob((x) => (x ? done(x) : fail(new AppError('The picture could not be saved. Please try again.'))), 'image/jpeg', 0.82); });
 }
 
 /** A picture as the pages hold it ("data:image/jpeg;base64,…"), as a file. */

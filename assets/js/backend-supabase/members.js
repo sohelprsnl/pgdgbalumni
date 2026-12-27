@@ -7,10 +7,13 @@ import { nearNames } from '../core/names.js';
 import { followNumber } from '../core/whatsapp.js';
 import { CAREER_STAGES } from '../backend/search.js';
 import { hasCompleted, shares } from '../backend/visibility.js';
-import { AppError, removeFiles, rpc, session, toBlob, upload, withPhotos } from './client.js';
+import { AppError, removeFiles, rpc, session, shrink, smallPath, toBlob, upload, withPhotos } from './client.js';
 import { checkLists, checkName, cleanPatch, formOptions, linkNames, mainName, names, needId } from './shared.js';
 
 /* ---------- own profile ---------- */
+
+/** The small copy of a profile picture: 168 x 216, sharp enough for the largest picture in a list on a phone. */
+const SMALL_WIDTH = 168;
 
 let last = null;
 
@@ -42,10 +45,14 @@ export async function updateMe(patch) {
   followNumber(member, values);
   if (patch.statedYears === 0) values.statedYears = 0;
   const path = `${member.id}/avatar.jpg`;
-  if (photo?.startsWith('data:')) { await upload('avatars', path, toBlob(photo), { replace: true }); values.photo = path; }
+  if (photo?.startsWith('data:')) {
+    const picture = toBlob(photo), small = await shrink(picture, SMALL_WIDTH);
+    await Promise.all([upload('avatars', path, picture, { replace: true }), upload('avatars', smallPath(path), small, { replace: true })]);
+    values.photo = path;
+  }
   if (photo === '') values.photo = '';
   await rpc('update_my_profile', { p: values });
-  if (photo === '' && member.photo) await removeFiles('avatars', [path]);
+  if (photo === '' && member.photo) await removeFiles('avatars', [path, smallPath(path)]);
   return me();
 }
 
@@ -67,7 +74,7 @@ const used = (filters) => Object.fromEntries(Object.entries(filters || {}).filte
 
 export async function directory({ filters = {}, page = 1 } = {}) {
   const r = await rpc('directory_search', { p_filters: used(filters), p_sort: filters.sort || 'name', p_page: page, p_size: LIMITS.pageSize });
-  await withPhotos(r.items);
+  await withPhotos(r.items, { small: true });
   return r;
 }
 
@@ -76,12 +83,12 @@ export const filterOptions = async () => ({ ...(await rpc('filter_options')), ca
 export async function profile(id) {
   const r = await rpc('view_profile', { p_member: needId(id, 'This profile is not available.') });
   await withPhotos([r.view]);
-  return { ...r, locked: r.locked.map((key) => ({ key, label: CATEGORY[key].label })) };
+  return { ...r, locked: r.locked.filter((key) => CATEGORY[key]).map((key) => ({ key, label: CATEGORY[key].label })) };
 }
 
 export async function groups(kind) {
   const r = await rpc('directory_groups', { p_kind: kind });
-  await withPhotos(r.groups.flatMap((g) => g.members));
+  await withPhotos(r.groups.flatMap((g) => g.members), { small: true });
   // The first 50 members of a group arrive. The length says how many there are, and the directory shows the rest.
   for (const g of r.groups) g.members.length = g.count;
   if (kind === 'batch') r.groups.sort((a, b) => (batchGroup(a.name) === batchGroup(b.name) ? compareBatch(a.name, b.name) : compareBatch(b.name, a.name)));
@@ -90,7 +97,7 @@ export async function groups(kind) {
 
 export async function home() {
   const r = await rpc('member_home');
-  await withPhotos([...r.joined, ...r.updated].map((x) => x.view));
+  await withPhotos([...r.joined, ...r.updated].map((x) => x.view), { small: true });
   return r;
 }
 

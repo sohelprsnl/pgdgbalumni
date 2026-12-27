@@ -11,7 +11,7 @@ import { AppError, rpc, stopOn } from './client.js';
 export const LIST_LABEL = {
   industry: 'Industry', designation: 'Designation', department: 'Department', city: 'City', country: 'Country',
   program: 'Program', degree: 'Degree', institute: 'Institute', company: 'Company',
-  position: 'Position or role', subject: 'Subject', skill: 'Skill', office: 'Office location',
+  subject: 'Subject', skill: 'Skill', office: 'Office location',
   group: 'Group', board: 'Education board',
 };
 
@@ -52,7 +52,7 @@ export function checkLists(options, values) {
 /** Uses the spelling that is in the list already. The database adds what is really new. */
 export function linkNames(options, m) {
   const same = (kind, v) => (v ? mainName(options, kind, v) || v : v);
-  for (const j of m.jobs || []) for (const kind of ['company', 'designation', 'position', 'department']) j[kind] = same(kind, j[kind]);
+  for (const j of m.jobs || []) for (const kind of ['company', 'designation', 'department']) j[kind] = same(kind, j[kind]);
   for (const e of m.education || []) {
     for (const kind of ['degree', 'subject', 'institute', 'group', 'board']) e[kind] = same(kind, e[kind]);
     if (e.subjects?.length) e.subjects = [...new Set(e.subjects.map((s) => (isSchoolSubject(s) ? s : same('subject', s))))];

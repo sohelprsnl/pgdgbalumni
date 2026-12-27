@@ -1,7 +1,7 @@
 /** Photo gallery. The files are in a private bucket, and every link stops working after ten minutes. */
 import { GALLERY_TYPES, LIMITS } from '../config.js';
 import { clean, compareBatch, parseDate } from '../core/format.js';
-import { AppError, removeFiles, rpc, session, signedLinks, stopOn, upload } from './client.js';
+import { AppError, removeFiles, rpc, session, signedLinks, smallPath, stopOn, upload } from './client.js';
 import { needId } from './shared.js';
 
 const linksFor = (paths) => signedLinks('gallery', paths);
@@ -10,8 +10,8 @@ async function covers(albums) {
   return albums.map((a) => ({ ...a, cover: map.get(a.cover) || '' }));
 }
 async function pictures(photos) {
-  const map = await linksFor(photos.map((p) => p.path));
-  return photos.map(({ path, ...p }) => ({ ...p, thumb: map.get(path) || '', full: map.get(path) || '' }));
+  const map = await linksFor(photos.flatMap((p) => [p.small, p.path])); // photos from before version 1.6.0 have no small copy
+  return photos.map(({ path, small, ...p }) => ({ ...p, thumb: map.get(small) || map.get(path) || '', full: map.get(path) || '' }));
 }
 const drop = (paths) => (paths?.length ? removeFiles('gallery', paths) : undefined);
 
@@ -46,7 +46,7 @@ function checkAlbum(form) {
   return { errors, values: { title, type: form.type, date, batchNumber: String(form.batchNumber || '') } };
 }
 
-/** `chosen` holds the prepared photos as { blob, w, h }. */
+/** `chosen` holds the prepared photos as { blob, small, w, h }. The small copy is for lists and covers. */
 export async function sendPhotos(form, chosen) {
   const { errors, values } = form.albumId ? { errors: {}, values: null } : checkAlbum(form);
   if (!chosen?.length) errors.files = 'Choose at least one photo';
@@ -57,10 +57,10 @@ export async function sendPhotos(form, chosen) {
   const folder = session.get()?.user.id, photos = chosen.map(({ w, h }) => ({ id: crypto.randomUUID(), w, h })), path = (p) => `${folder}/${p.id}.jpg`;
   if (!folder) throw new AppError('Your session has ended. Please log in again.', 'unauthenticated');
   try {
-    await Promise.all(photos.map((p, i) => upload('gallery', path(p), chosen[i].blob)));
+    await Promise.all(photos.flatMap((p, i) => [upload('gallery', path(p), chosen[i].blob), ...(chosen[i].small ? [upload('gallery', smallPath(path(p)), chosen[i].small)] : [])]));
     await rpc('gallery_send', { p: { ...(values ? { album: values } : { albumId: form.albumId }), caption: clean(form.caption), agreed: true, photos } });
   } catch (e) {
-    await drop(photos.map(path)); // nothing half sent stays behind
+    await drop(photos.map(path).flatMap((p) => [p, smallPath(p)])); // nothing half sent stays behind
     throw e;
   }
   return { count: photos.length };
