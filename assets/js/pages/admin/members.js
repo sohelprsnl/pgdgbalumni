@@ -2,7 +2,7 @@ import { api } from '../../api.js';
 import { APP, ROLE_LABEL, STATUS_LABEL } from '../../config.js';
 import { fileDate, saveFile } from '../../core/download.js';
 import { FIELDS, SECTIONS, SECTION_TITLE } from '../../core/fields.js';
-import { departmentGroups, roleGroups } from '../../core/choices.js';
+import { departmentGroups, designationGroups } from '../../core/choices.js';
 import { AGE_GROUPS, batchName, displayValue, fmtDateTime, plural } from '../../core/format.js';
 import { $, debounce, html, on, render } from '../../core/html.js';
 import { WA, waStatus } from '../../core/whatsapp.js';
@@ -89,8 +89,7 @@ export async function membersTab(el, params, me) {
       <div class="field"><label for="m-program">Program</label><select id="m-program" name="program">${options(lists.shared.program, filters.program, 'All')}</select></div>
       <div class="field"><label for="m-batch">Batch</label><select id="m-batch" name="batch">${options(lists.batches.map((b) => [b, batchName(b)]), filters.batch, 'All')}</select></div>
       <div class="field"><label for="m-company">Company</label><select id="m-company" name="company">${addableOptions(lists.shared.company, filters.company, 'All')}</select></div>
-      <div class="field"><label for="m-designation">Designation</label><select id="m-designation" name="designation">${options(lists.shared.designation, filters.designation, 'All')}</select></div>
-      <div class="field"><label for="m-position">Position or role</label><select id="m-position" name="position">${groupedOptions(roleGroups(lists), filters.position, 'All')}</select></div>
+      <div class="field"><label for="m-designation">Designation</label><select id="m-designation" name="designation">${groupedOptions(designationGroups(lists), filters.designation, 'All')}</select></div>
       <div class="field"><label for="m-industry">Industry</label><select id="m-industry" name="industry">${addableOptions(lists.shared.industry, filters.industry, 'All')}</select></div>
       <div class="field"><label for="m-department">Department</label><select id="m-department" name="department">${groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All')}</select></div>
       <div class="field"><label for="m-location">City or country</label><select id="m-location" name="location">${options([...new Set([...lists.shared.city, ...lists.shared.country])], filters.location, 'All')}</select></div>
@@ -113,7 +112,7 @@ export async function membersTab(el, params, me) {
       ${r.items.map((m) => html`<tr><td data-label="Member"><span class="who">${avatar(m, 'sm')}<span><strong>${m.fullName}</strong><span class="muted small block">${m.memberNo}${m.company ? `, ${m.company}` : ''}</span></span></span></td>
         <td data-label="Batch">${m.batchNumber || 'None'}</td>${ages ? html`<td data-label="Age">${m.age === '' ? html`<span class="muted small">Not given</span>` : m.age}</td>` : ''}<td data-label="Contact"><span class="small">${m.email || 'No email'}<br>${m.mobile || 'No mobile'}</span>${whatsApp(m)}</td>
         <td data-label="Status">${statusBadge(m.status)}${m.role && m.role !== 'member' ? html` <span class="tag tag-blue">${ROLE_LABEL[m.role]}</span>` : ''}</td><td data-label="Profile">${m.percent}%</td>
-        <td class="row-actions wrap">${m.canCompare && can('source') ? html`<button class="btn btn-sm" data-compare="${m.id}">Compare</button>` : ''}${m.canEdit ? html`<button class="btn btn-sm" data-edit="${m.id}">Edit</button>` : html`<button class="btn btn-sm" data-view="${m.id}">View</button>`}
+        <td class="row-actions wrap">${m.canCompare && can('source') ? html`<button class="btn btn-sm" data-compare="${m.id}">Compare</button>` : ''}${m.canEdit ? html`<button class="btn btn-sm" data-edit="${m.id}">Edit</button>` : html`<button class="btn btn-sm" data-view="${m.id}">View</button>`} ${can('members') ? html`<button class="btn btn-sm" data-cv="${m.id}" title="Print, PDF or Word">CV</button>` : ''}
           ${m.status === 'pending_approval' ? html`<a class="btn btn-sm" href="#requests">Check ID card</a>` : ''}
           ${m.canEdit && ['verified', 'unclaimed'].includes(m.status) ? html`<button class="btn btn-sm" data-status="deactivated" data-id="${m.id}">Deactivate</button>` : ''}
           ${m.canEdit && ['deactivated', 'rejected'].includes(m.status) ? html`<button class="btn btn-sm" data-status="verified" data-id="${m.id}">Reactivate</button>` : ''}
@@ -123,7 +122,7 @@ export async function membersTab(el, params, me) {
   const refresh = debounce(() => run(null, update), 180);
   form.addEventListener('submit', (e) => e.preventDefault());
   const sortDepartments = () => render(form.elements.department, groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All')); // those of the industry first
-  enableFilterAdd(form, { company: [['company', 'Company']], position: [['position', 'Position or role']], industry: [['industry', 'Industry']], department: [['department', 'Department']] }, filters, () => { sortDepartments(); page = 1; refresh(); });
+  enableFilterAdd(form, { company: [['company', 'Company']], designation: [['designation', 'Designation']], industry: [['industry', 'Industry']], department: [['department', 'Department']] }, filters, () => { sortDepartments(); page = 1; refresh(); });
   on(el, 'click', '[data-clear]', () => { for (const k of FILTERS) filters[k] = form.elements[k].value = ''; sortDepartments(); page = 1; run(null, update); });
   form.addEventListener('input', (e) => { if (e.target.value === ADD) return; filters[e.target.name] = e.target.value; if (e.target.name === 'industry') sortDepartments(); page = 1; refresh(); });
   on(el, 'click', '[data-page]', (e, b) => { page = Number(b.dataset.page); run(b, update); });
@@ -131,6 +130,7 @@ export async function membersTab(el, params, me) {
   on(el, 'click', '[data-edit]', (e, b) => run(b, async () => { if (await memberForm(b.dataset.edit)) await update(); }));
   on(el, 'click', '[data-whatsapp]', (e, b) => run(b, async () => { if (await checkWhatsApp(shown.find((m) => m.id === b.dataset.whatsapp))) await update(); }));
   on(el, 'click', '[data-view]', (e, b) => run(b, () => viewMember(b.dataset.view, can('members'))));
+  on(el, 'click', '[data-cv]', (e, b) => run(b, () => import('./cv.js').then((s) => s.cvDialog(b.dataset.cv))));
   on(el, 'click', '[data-compare]', (e, b) => run(b, () => import('./source.js').then((s) => s.compareDialog(b.dataset.compare))));
   on(el, 'click', '[data-status]', async (e, b) => {
     const off = b.dataset.status === 'deactivated';

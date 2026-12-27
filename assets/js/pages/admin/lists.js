@@ -37,7 +37,7 @@ export async function batchesTab(el) {
   await draw();
 }
 
-const KINDS = [['industry', 'Industry'], ['designation', 'Designation'], ['department', 'Department'], ['city', 'City'], ['country', 'Country'], ['degree', 'Degree'], ['institute', 'Institute'], ['position', 'Position or role'], ['subject', 'Subject'], ['group', 'Group'], ['board', 'Education board'], ['skill', 'Skill'], ['office', 'Office location']];
+const KINDS = [['industry', 'Industry'], ['designation', 'Designation'], ['department', 'Department'], ['city', 'City'], ['country', 'Country'], ['degree', 'Degree'], ['institute', 'Institute'], ['subject', 'Subject'], ['group', 'Group'], ['board', 'Education board'], ['skill', 'Skill'], ['office', 'Office location']];
 
 /** Members add entries themselves. This is where an administrator tidies them up. */
 export async function listsTab(el) {
