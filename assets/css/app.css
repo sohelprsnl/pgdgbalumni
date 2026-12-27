@@ -67,6 +67,7 @@ main:focus { outline: none; }
 /* ---------- controls ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); color: var(--navy); font-weight: 600; text-decoration: none; cursor: pointer; text-align: center; }
 .btn:hover { border-color: var(--blue); color: var(--blue-dark); }
+.btn[aria-current] { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--navy); border-color: var(--navy); color: var(--white); }
 .btn-primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: var(--white); }
@@ -272,6 +273,10 @@ section.profile-head { flex-direction: row; flex-wrap: wrap; align-items: center
 .entries { display: grid; gap: 18px; }
 .entry { position: relative; display: flex; gap: 14px; }
 .entry > div { min-width: 0; overflow-wrap: anywhere; }
+.pre { white-space: pre-line; }
+.hidden-mark { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-weight: 500; vertical-align: middle; }
+.hidden-mark svg { width: 14px; height: 14px; }
+.entry .tags { margin: 4px 0; }
 .entry-icon { flex: none; width: 20px; padding-top: 1px; color: var(--muted); }
 .entry:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 30px; bottom: -14px; width: 2px; background: var(--line); }
 fieldset.month { margin: 0; padding: 0; border: 0; }
