@@ -99,9 +99,15 @@ export function ageOf(dob, on = new Date()) {
   const [y, m, d] = dob.split('-').map(Number), month = on.getMonth() + 1;
   return on.getFullYear() - y - (month < m || (month === m && on.getDate() < d) ? 1 : 0);
 }
+/** The age of a member. With a birth year only it is "about 34", because the birthday may still come this year. */
+export const memberAge = (m, on = new Date()) => (m.dob ? ageOf(m.dob, on) : m.birthYear ? `about ${on.getFullYear() - m.birthYear}` : '');
+/** "03-15" from a date of birth. */
+export const birthdayOf = (dob) => (dob ? dob.slice(5) : '');
+/** For sorting by age. A year alone counts as the middle of that year. */
+export const birthKey = (m) => m.dob || (m.birthYear ? `${m.birthYear}-07-01` : '');
 /** For the filter and the chart of administrators. */
 export const AGE_GROUPS = [['u25', 'Under 25', 0, 24], ['25', '25 to 29', 25, 29], ['30', '30 to 34', 30, 34], ['35', '35 to 39', 35, 39], ['40', '40 to 44', 40, 44], ['45', '45 to 49', 45, 49], ['50', '50 and over', 50, 200], ['none', 'Not given']];
-export const ageGroup = (dob) => { const n = ageOf(dob); return n === '' ? 'none' : AGE_GROUPS.find(([, , lo, hi]) => n >= lo && n <= hi)?.[0] ?? 'none'; };
+export const ageGroup = (m) => { const n = m.dob ? ageOf(m.dob) : m.birthYear ? new Date().getFullYear() - m.birthYear : ''; return n === '' ? 'none' : AGE_GROUPS.find(([, , lo, hi]) => n >= lo && n <= hi)?.[0] ?? 'none'; };
 
 /**
  * Clean and validate one field. Returns { value, error }.
@@ -146,7 +152,7 @@ export function checkField(name, input) {
     }
     case 'number': {
       const n = Number(text);
-      return Number.isFinite(n) && n >= f.min && n <= f.maxValue
+      return Number.isFinite(n) && n >= f.min && n <= f.maxValue && (f.step !== 1 || Number.isInteger(n))
         ? { value: n }
         : { value: text, error: `${f.label} must be between ${f.min} and ${f.maxValue}` };
     }
@@ -202,8 +208,9 @@ export function displayValue(name, value) {
   if (f?.type === 'month') return fmtMonth(value);
   if (Array.isArray(value)) return value.join(', ');
   if (f?.type === 'date') return fmtDate(value);
+  if (f?.type === 'birthday') return new Date(`2000-${value}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
   if (name === 'experienceYears') return Number(value) === 0 ? 'No experience yet' : fmtDuration(Math.round(value * 12));
-  if (name === 'age') return `${value} years`;
+  if (name === 'age') return `${value} years`; // also "about 34 years"
   if (name === 'batchNumber') return batchName(value);
   if (name === 'cgpa') return Number(value).toFixed(2);
   return String(value);

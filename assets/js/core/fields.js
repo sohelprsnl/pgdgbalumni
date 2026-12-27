@@ -11,14 +11,17 @@
  * the reciprocal rule compares.
  *   sensitive  needs its own recorded consent, and is never on by default
  *   on         default for a profile that is newly claimed or registered
+ *   needs      only shows while this other category is shared as well
+ * The full date of birth is in no category, so it never reaches another member as one value.
  */
 export const CATEGORIES = [
   { key: 'photo', label: 'Profile picture', group: 'Personal', fields: ['photo'], on: true },
   { key: 'bio', label: 'Short biography', group: 'Personal', fields: ['bio'], on: true },
   { key: 'location', label: 'City and country', group: 'Personal', fields: ['city', 'country'], on: true },
   { key: 'gender', label: 'Gender', group: 'Personal', fields: ['gender'], sensitive: true },
-  { key: 'dob', label: 'Date of birth', group: 'Personal', fields: ['dob'], sensitive: true },
-  { key: 'age', label: 'Age', group: 'Personal', fields: ['age'], sensitive: true },
+  { key: 'birthday', label: 'Birthday (day and month)', group: 'Personal', fields: ['birthday'], sensitive: true },
+  { key: 'birthYear', label: 'Birth year', group: 'Personal', fields: ['birthYear'], sensitive: true },
+  { key: 'age', label: 'Age', group: 'Personal', fields: ['age'], sensitive: true, needs: 'birthYear' }, // the age gives the year away
   { key: 'address', label: 'Present address', group: 'Personal', fields: ['address'], sensitive: true },
 
   { key: 'batch', label: 'Batch, program and session', group: 'Academic', fields: ['batchNumber', 'program', 'session'], on: true },
@@ -27,6 +30,7 @@ export const CATEGORIES = [
   { key: 'cgpa', label: 'CGPA', group: 'Academic', fields: ['cgpa'], sensitive: true },
 
   { key: 'education', label: 'Educational information', group: 'Education', fields: ['education'], on: true },
+  { key: 'educationResult', label: 'Education results', group: 'Education', fields: [], sensitive: true, needs: 'education' }, // the results are inside `education`, see RESULT_FIELDS
 
   { key: 'company', label: 'Current company', group: 'Professional', fields: ['company'], on: true },
   { key: 'designation', label: 'Current designation and position', group: 'Professional', fields: ['designation', 'position'], on: true },
@@ -49,6 +53,9 @@ export const CATEGORIES = [
   { key: 'website', label: 'Portfolio and website', group: 'Contact', fields: ['portfolio', 'website'], on: true },
 ].map((c) => Object.freeze({ sensitive: false, on: false, ...c }));
 
+/** The parts of a degree that belong to the category educationResult. */
+export const RESULT_FIELDS = Object.freeze(['resultType', 'result', 'scale']);
+
 export const CATEGORY = Object.freeze(Object.fromEntries(CATEGORIES.map((c) => [c.key, c])));
 
 export const EMPLOYMENT_TYPES = [
@@ -59,14 +66,17 @@ export const EMPLOYMENT_TYPES = [
  * Field definitions. `fromBatch` fields are owned by the batch record, so the
  * administrator maintains them once per batch and members cannot contradict them.
  * `importable` fields can be the target of a CSV column.
- * `derived` fields are worked out and never edited directly: the age from the date of birth (never stored),
- * the others from the list of jobs (core/history.js).
+ * `derived` fields are worked out and never edited directly: birthday and age from the date of birth
+ * (never stored), the others from the list of jobs (core/history.js).
  */
+const THIS_YEAR = new Date().getFullYear();
 export const FIELDS = [
   { name: 'fullName', label: 'Full name', section: 'Personal', type: 'text', max: 100, required: true, importable: true, aliases: ['name', 'member name', 'student name'] },
   { name: 'photo', label: 'Profile picture', section: 'Personal', type: 'photo' },
   { name: 'bio', label: 'Short biography', section: 'Personal', type: 'textarea', max: 400, importable: true, aliases: ['biography', 'about'] },
-  { name: 'dob', label: 'Date of birth', section: 'Personal', type: 'date', optional: true, importable: true, aliases: ['birth date', 'birthday'], hint: 'The age is worked out from this date. Who sees the date and the age is set separately under Settings.' },
+  { name: 'dob', label: 'Date of birth', section: 'Personal', type: 'date', optional: true, importable: true, aliases: ['birth date', 'birthday'], hint: 'Hidden from other members. Under Settings you choose whether they see your birthday, birth year and age.' },
+  { name: 'birthday', derived: true, optional: true, label: 'Birthday', section: 'Personal', type: 'birthday' },
+  { name: 'birthYear', label: 'Birth year', section: 'Personal', type: 'number', min: THIS_YEAR - 100, maxValue: THIS_YEAR - 16, step: 1, optional: true, importable: true, aliases: ['year of birth', 'yob'], hint: 'Enough on its own, if you prefer not to give the full date.' },
   { name: 'age', derived: true, optional: true, label: 'Age', section: 'Personal', type: 'number' },
   { name: 'gender', label: 'Gender', section: 'Personal', type: 'select', options: ['Female', 'Male', 'Other', 'Prefer not to say'], optional: true, importable: true, aliases: ['sex'] },
   { name: 'address', label: 'Present address', section: 'Personal', type: 'text', max: 200, optional: true, importable: true, aliases: ['address'] },
@@ -91,7 +101,7 @@ export const FIELDS = [
   { name: 'position', derived: true, optional: true, label: 'Current position or role', section: 'Professional', type: 'text', max: 100, importable: true, aliases: ['role'] },
   { name: 'joiningDate', derived: true, optional: true, label: 'Joining date', section: 'Professional', type: 'month', importable: true, aliases: ['date of joining', 'joining month', 'joined'] },
   { name: 'designation', derived: true, label: 'Current designation', section: 'Professional', type: 'text', max: 200, importable: true, aliases: ['position', 'job title', 'title', 'current position'] },
-  { name: 'department', derived: true, label: 'Department', section: 'Professional', type: 'text', max: 80, importable: true, aliases: ['dept'] },
+  { name: 'department', derived: true, label: 'Department', section: 'Professional', type: 'text', max: 100, importable: true, aliases: ['dept'] },
   { name: 'industry', derived: true, label: 'Industry', section: 'Professional', type: 'industry', importable: true, aliases: ['sector'] },
   { name: 'employmentType', derived: true, label: 'Employment type', section: 'Professional', type: 'select', options: EMPLOYMENT_TYPES, importable: true, aliases: ['job type'] },
   { name: 'experienceYears', derived: true, label: 'Total experience (years)', section: 'Professional', type: 'number', min: 0, maxValue: 60, step: 0.5, importable: true, aliases: ['experience', 'years of experience', 'total experience'] },

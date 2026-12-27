@@ -138,7 +138,7 @@ export function findName(kind, names, aliases, value) {
 /** Entries that are close to a new value, for a question to the person. */
 export const nearNames = (kind, names, value, max = 3) => names.filter((n) => isNear(kind, n, value)).slice(0, max);
 
-/** The best matches while typing: names that start with the text, then a later word that does, then close spellings. */
+/** The best matches while typing: names that start with the text, then a later word that does, then close spellings. `aliases` is a map or a list of [other name, name]. */
 export function suggest(kind, names, aliases, typed, max = 8) {
   const q = plainKey(typed), found = new Map();
   if (q.length < 2) return [];
@@ -153,7 +153,8 @@ export function suggest(kind, names, aliases, typed, max = 8) {
   };
   const put = (name, r) => { if (r < 9 && !(found.get(name) <= r)) found.set(name, r); };
   for (const n of names) put(n, rank(n));
-  for (const [other, main] of Object.entries(aliases || {})) put(main, rank(other));
+  const known = new Set(names);
+  for (const [other, main] of Array.isArray(aliases) ? aliases : Object.entries(aliases || {})) if (known.has(main)) put(main, rank(other));
   if (found.size < max && q.length > 3) for (const n of names) if (!found.has(n) && (isNear(kind, n, typed) || (q.length > 4 && [0, 1].some((more) => distance(q, plainKey(n).slice(0, q.length + more), 1) <= 1)))) put(n, 5);
   return [...found].sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || a[0].localeCompare(b[0], 'en')).slice(0, max).map(([n]) => n);
 }

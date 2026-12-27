@@ -6,7 +6,8 @@
  * out from it by applyHistory(), so they can never disagree with the list.
  * Months are text such as "2021-07".
  */
-import { EMPLOYMENT_TYPES } from './fields.js';
+import { LEVELS, RESULT_CHOICES, RESULT_RANGE, RESULT_TYPES, levelOf } from './choices.js';
+import { EMPLOYMENT_TYPES, RESULT_FIELDS } from './fields.js';
 
 const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -56,8 +57,9 @@ export function totalMonths(jobs, now = thisMonth()) {
 export const sortJobs = (jobs) => [...jobs].sort((a, b) =>
   Number(b.current) - Number(a.current) || (b.end || '').localeCompare(a.end || '') || (b.start || '').localeCompare(a.start || ''));
 
-/** Fills in every value that follows from the list of jobs. */
+/** Fills in every value that follows from the list of jobs, and the birth year when there is a date of birth. */
 export function applyHistory(m) {
+  if (m.dob) m.birthYear = Number(m.dob.slice(0, 4));
   m.jobs = sortJobs(m.jobs || []);
   m.education ||= [];
   const main = m.jobs[0]?.current ? m.jobs[0] : null;
@@ -99,7 +101,7 @@ export function checkJobs(list) {
   const value = [], errors = {}, now = thisMonth();
   (Array.isArray(list) ? list : []).slice(0, MAX).forEach((raw, i) => {
     const bad = (f, msg) => { errors[`jobs.${i}.${f}`] = msg; };
-    const j = { company: text(raw.company).slice(0, 200), designation: text(raw.designation).slice(0, 200), position: text(raw.position).slice(0, 100), department: text(raw.department).slice(0, 80), industry: text(raw.industry), employmentType: text(raw.employmentType), current: !!raw.current };
+    const j = { company: text(raw.company).slice(0, 200), designation: text(raw.designation).slice(0, 200), position: text(raw.position).slice(0, 100), department: text(raw.department).slice(0, 100), industry: text(raw.industry), employmentType: text(raw.employmentType), current: !!raw.current };
     if (!Object.values(j).some((x) => x && x !== true) && !raw.start && !raw.end) return; // an untouched empty block
     j.start = parseMonth(raw.start);
     j.end = j.current ? '' : parseMonth(raw.end);
@@ -118,13 +120,38 @@ export function checkJobs(list) {
   return { value: sortJobs(value), errors };
 }
 
+/** Returns { resultType, result, scale } and, when something is wrong, { bad: field, message }. A kind of result without a result is left out. */
+function checkResult(raw) {
+  const none = { resultType: '', result: '', scale: '' }, type = text(raw.resultType), typed = text(raw.result).slice(0, 60), n = Number(typed.replace(',', '.'));
+  if (!typed) return none;
+  if (!RESULT_TYPES.some(([k]) => k === type)) return { ...none, bad: 'resultType', message: 'Choose the kind of result' };
+  const out = { resultType: type, result: typed, scale: '' };
+  if (RESULT_CHOICES[type]) {
+    const hit = RESULT_CHOICES[type].find((x) => x.toLowerCase() === typed.toLowerCase());
+    return hit ? { ...out, result: hit } : { ...out, bad: 'result', message: 'Choose from the list' };
+  }
+  if (type === 'other') return out;
+  let [min, max] = RESULT_RANGE[type] || [0, 0];
+  if (type === 'cgpa') {
+    max = Number(text(raw.scale).replace(',', '.'));
+    if (!(max >= 1 && max <= 100)) return { ...out, bad: 'scale', message: 'Enter the scale, for example 5 or 10' };
+    out.scale = max;
+  }
+  if (!Number.isFinite(n) || n < min || n > max) return { ...out, bad: 'result', message: `Enter a number from ${min} to ${max}` };
+  return { ...out, result: type === 'percent' ? String(Math.round(n * 100) / 100) : n.toFixed(2) };
+}
+
+const names = (v) => [...new Set((Array.isArray(v) ? v : []).map((s) => text(s).slice(0, 100)).filter(Boolean))].slice(0, 20);
+
 export function checkEducation(list) {
   const value = [], errors = {}, latest = new Date().getFullYear() + 6;
   (Array.isArray(list) ? list : []).slice(0, MAX).forEach((raw, i) => {
-    const e = { degree: text(raw.degree).slice(0, 80), subject: text(raw.subject).slice(0, 100), institute: text(raw.institute).slice(0, 150), year: text(raw.year) };
-    if (!Object.values(e).some(Boolean)) return;
+    const { bad, message, ...result } = checkResult(raw);
+    const e = { degree: text(raw.degree).slice(0, 100), group: text(raw.group).slice(0, 100), subject: text(raw.subject).slice(0, 100), subjects: names(raw.subjects), institute: text(raw.institute).slice(0, 150), board: text(raw.board).slice(0, 100), year: text(raw.year), ...result };
+    if (bad) errors[`education.${i}.${bad}`] = message;
+    else if (!Object.values(e).some((v) => (Array.isArray(v) ? v.length : v))) return;
+    e.level = LEVELS.includes(raw.level) ? raw.level : levelOf(e.degree);
     if (!e.degree) errors[`education.${i}.degree`] = 'Enter the degree';
-    if (!e.institute) errors[`education.${i}.institute`] = 'Enter the institute';
     if (e.year && !(/^\d{4}$/.test(e.year) && e.year >= 1950 && e.year <= latest)) errors[`education.${i}.year`] = 'Enter a year such as 2018';
     e.year = e.year ? Number(e.year) : '';
     value.push(e);
@@ -136,4 +163,14 @@ export function checkEducation(list) {
 
 export const jobPeriod = (j) => (j.start ? `${fmtMonth(j.start)} to ${j.current ? 'present' : fmtMonth(j.end)}` : j.current ? 'Present' : '');
 export const jobText = (j) => [j.designation, j.position, j.department, j.company, j.employmentType, jobPeriod(j)].filter(Boolean).join(', ');
-export const educationText = (e) => [e.degree, e.subject, e.institute, e.year].filter(Boolean).join(', ');
+export const boardText = (e) => (e.board ? (/^(other|cambridge|pearson|.*university)/i.test(e.board) ? e.board : `${e.board} board`) : '');
+/** "GPA 4.50 out of 5" and the like. */
+export function resultText(e) {
+  if (!e.result) return '';
+  return { gpa5: `GPA ${e.result} out of 5`, cgpa4: `CGPA ${e.result} out of 4`, cgpa: `CGPA ${e.result} out of ${e.scale}`, percent: `${e.result}%` }[e.resultType] || String(e.result);
+}
+/** Never holds the result, because this text also goes to other members. */
+export const educationText = (e) => [e.degree, e.group, e.subject, (e.subjects || []).join(' + '), e.institute, boardText(e), e.year].filter(Boolean).join(', ');
+/** With the result, for the export of the Main Admin. */
+export const educationFull = (e) => [educationText(e), resultText(e)].filter(Boolean).join(', ');
+export const withoutResults = (list) => list.map((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !RESULT_FIELDS.includes(k))));
