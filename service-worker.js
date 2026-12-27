@@ -7,14 +7,14 @@
  *
  * Raise VERSION with every release, and add new files to SHELL.
  */
-const VERSION = 'online-202612261441';
+const VERSION = 'online-202612270633';
 const CACHE = `pgdgb-${VERSION}`;
 const js = (dir, names) => names.map((n) => `assets/js/${dir}${n}.js`);
 const SHELL = [
   ...['index', 'login', 'register', 'claim', 'home', 'dashboard', 'directory', 'events', 'gallery', 'batches', 'companies', 'industries', 'careers', 'profile', 'settings', 'admin'].map((p) => `${p}.html`),
   'manifest.json', 'assets/css/app.css', 'assets/fonts/source-serif-4-latin-wght-normal.woff2', 'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 
   ...js('', ['api', 'config']),
-  ...js('core/', ['csv', 'download', 'fields', 'format', 'history', 'html', 'image', 'names', 'whatsapp', 'xlsx']),
+  ...js('core/', ['choices', 'csv', 'download', 'fields', 'format', 'history', 'html', 'image', 'names', 'universities', 'whatsapp', 'xlsx']),
   ...js('backend/', ['importer', 'search', 'visibility']),
   ...js('backend-supabase/', ['admin', 'auth', 'captcha', 'client', 'connection', 'gallery', 'members', 'posts', 'shared']),
   ...js('ui/', ['album', 'auth-layout', 'batch', 'charts', 'components', 'history', 'icons', 'id-card', 'lists', 'posts', 'pwa', 'shell', 'suggest']),
