@@ -8,7 +8,7 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.6.1',
+  version: '1.7.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
