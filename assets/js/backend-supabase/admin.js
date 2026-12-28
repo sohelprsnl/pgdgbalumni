@@ -240,6 +240,15 @@ export async function setRole(memberId, role) {
   if (u.role !== role) await rpc('admin_set_role', { p_user: u.userId, p_role: role });
 }
 
+/** For "Add administrator": everyone in the records, also without a login. Nothing is sent for a text that is too short. */
+export async function findPeople(q) {
+  const text = clean(q);
+  return text ? rpc('admin_find_people', { p_q: text }) : { total: 0, items: [] };
+}
+export const listPlanned = () => rpc('admin_planned');
+/** Notes a role for someone without an approved login. After the claim a Main Admin confirms it with setRole(). An empty role takes the note back. */
+export const planRole = (memberId, role) => rpc('admin_plan_role', { p_member: memberId, p_role: role || '' });
+
 export async function getSettings() {
   const [s] = await table('platform_settings?select=*');
   return { programs: PROGRAMS, memberExport: s.member_export, career: { entryFrom: s.career_entry_from, midFrom: s.career_mid_from, seniorFrom: s.career_senior_from } };
