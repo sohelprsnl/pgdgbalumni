@@ -6,6 +6,7 @@ import { avatar, onSubmit, toast } from './components.js';
 import { idCardField, mountIdCard } from './id-card.js';
 import { icon } from './icons.js';
 import { registerPwa } from './pwa.js';
+import { termsStep } from './safety.js';
 
 const NAV = [
   { key: 'home', href: 'index.html', label: 'Home', icon: 'home' },
@@ -21,6 +22,9 @@ const NAV = [
 /** The five ways into the directory share one entry in the menu. */
 const DIRECTORY = [['people', 'directory.html', 'People'], ['batch', 'batches.html', 'Batches'], ['company', 'companies.html', 'Companies'], ['industry', 'industries.html', 'Industries'], ['career', 'careers.html', 'Career stages']];
 export const directoryTabs = (active) => html`<nav class="tabs" aria-label="Directory">${DIRECTORY.map(([key, href, label]) => html`<a href="${href}" ${key === active ? html`aria-current="page"` : ''}>${label}</a>`)}</nav>`;
+
+/** These three pages open without a login. They are plain HTML, so they also open when the database is away. */
+export const legalLinks = () => html`<a href="privacy.html">Privacy policy</a> <a href="terms.html">Terms of use</a> <a href="delete-account.html">Delete account</a>`;
 
 export const brand = () => html`<img src="assets/icons/icon.svg" alt="" width="36" height="36"><span><strong>PGD-GB IBA-DU</strong> Alumni Network</span>`;
 
@@ -81,6 +85,7 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
   $$('[data-logout]').forEach((b) => b.addEventListener('click', async () => { await api.auth.logout(); location.href = 'login.html'; }));
 
   const main = $('#main');
+  if (me.termsDue && !allowVisitor && active !== 'settings') { termsStep(main); return null; } // leaving stays possible without accepting
   if (!me.verified && !allowPending) {
     render(main, html`<div class="empty">${icon('clock')}<h1>Your account is awaiting approval</h1>
       ${me.idCardNote && !me.idCardSent ? html`<p class="notice"><strong>An administrator asks for a new photo.</strong> ${me.idCardNote}</p>` : ''}
@@ -100,7 +105,7 @@ function publicFrame(title) {
     <header class="public-bar"><a class="brand" href="index.html">${brand()}</a><a class="btn" href="login.html">Log in</a></header>
     ${APP.demo ? html`<p class="demo-strip">Test version. The people in it are invented, and everything stays in this browser.</p>` : ''}
     <div class="page public"><main id="main" tabindex="-1"></main></div>
-    <footer class="public-foot"><p>${APP.name}<br><span class="muted small">For graduates of PGD-GB, IBA, University of Dhaka</span></p><p><a href="login.html">Log in</a></p></footer>`);
+    <footer class="public-foot"><p>${APP.name}<br><span class="muted small">For graduates of PGD-GB, IBA, University of Dhaka</span></p><p class="legal-links"><a href="login.html">Log in</a> ${legalLinks()}</p></footer>`);
   return { me: null, main: $('#main') };
 }
 

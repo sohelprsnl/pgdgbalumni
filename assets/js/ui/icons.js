@@ -33,6 +33,8 @@ const P = {
   upload: '<path d="M12 16V5M7.500 9L12 4.500 16.500 9M4 20h16"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  flag: '<path d="M5 21V4M5 4h13l-2.500 4.500L18 13H5"/>',
+  ban: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
   alert: '<path d="M12 4l9 16H3zM12 10v4.500M12 17.300v.2"/>',
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   right: '<path d="M9 5l7 7-7 7"/>',

@@ -6,7 +6,7 @@ import { fmtDateTime } from '../core/format.js';
 import { onSubmit, run, toast } from './components.js';
 import { icon } from './icons.js';
 import { registerPwa } from './pwa.js';
-import { brand } from './shell.js';
+import { brand, legalLinks } from './shell.js';
 
 export function mountAuth(title) {
   registerPwa();
@@ -16,7 +16,7 @@ export function mountAuth(title) {
       <a class="brand" href="index.html">${brand()}</a>
       <div><p class="auth-tagline">${APP.name}</p><p>${APP.tagline}</p><p>For graduates of the ${APP.program} at the ${APP.institution}.</p></div>
     </section>
-    <main class="auth-main" id="main"><div class="auth-box" id="auth-box"></div></main>
+    <main class="auth-main" id="main"><div class="auth-box" id="auth-box"></div><p class="legal-links small">${legalLinks()}</p></main>
   </div>`);
   return $('#auth-box');
 }
@@ -29,8 +29,8 @@ export function nextPage() {
 
 
 /** The "enter your code" step. onVerify(ticket, code) does the check and moves on. */
-export function codeStep(box, { ticket, to, title, text, onVerify, extra = '' }) {
-  render(box, html`<h1>${title}</h1><p class="muted">${text}</p>
+export function codeStep(box, { ticket, to, title, text, onVerify, extra = '', heading = 'h1' }) {
+  render(box, html`${heading === 'h1' ? html`<h1>${title}</h1>` : html`<h2>${title}</h2>`}<p class="muted">${text}</p>
     <form novalidate><div class="field"><label for="code">6-digit code</label>
       <input id="code" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
       <button class="btn btn-primary btn-block">Verify code</button></form>
