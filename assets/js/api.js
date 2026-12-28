@@ -7,12 +7,14 @@ import * as members from './backend-supabase/members.js';
 import * as admin from './backend-supabase/admin.js';
 import * as gallery from './backend-supabase/gallery.js';
 import * as posts from './backend-supabase/posts.js';
+import * as safety from './backend-supabase/safety.js';
 import { guessMapping } from './backend/importer.js';
 
 export const api = {
   auth: {
     login: auth.login, logout: auth.logout, register: auth.register, verifyEmail: auth.verifyEmail, resendCode: auth.resendCode, submitIdCard: auth.submitIdCard,
     findByStudentId: auth.findByStudentId, startClaim: auth.startClaim, verifyClaim: auth.verifyClaim, completeClaim: auth.completeClaim, requestClaimHelp: auth.requestClaimHelp,
+    startDeletion: auth.startDeletion, finishDeletion: auth.finishDeletion, requestDeletionHelp: auth.requestDeletionHelp,
     startReset: auth.startReset, verifyReset: auth.verifyReset, completeReset: auth.completeReset, changePassword: auth.changePassword, publicOptions: auth.publicOptions,
   },
   members: {
@@ -37,6 +39,7 @@ export const api = {
     manage: gallery.manage, decide: gallery.decide, saveAlbum: gallery.saveAlbum, deleteAlbum: gallery.deleteAlbum, removePhoto: gallery.removePhoto,
   },
   posts: { list: posts.list, save: posts.savePost, remove: posts.deletePost },
+  safety: { acceptTerms: safety.acceptTerms, block: safety.block, unblock: safety.unblock, blocked: safety.blocked, report: safety.report, reports: safety.reports, decide: safety.decide },
   /** The pages ask whether real records from the workbooks are open. Online there is no such thing. */
   local: { status: () => ({ open: false, loaded: false }) },
 };

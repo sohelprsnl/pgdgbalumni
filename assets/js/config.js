@@ -8,7 +8,7 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.10.0',
+  version: '1.11.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -27,6 +27,17 @@ export const GALLERY_TYPES = Object.freeze({ classes: 'Classes and visits', even
 
 /** The card a new member photographs. Change the wording here if another card is accepted. */
 export const ID_CARD = Object.freeze({ label: 'Photo of your PGD-GB student ID card' });
+
+/** Raise the version when terms.html changes in a way that members have to accept again. */
+export const TERMS = Object.freeze({ version: '2026-12-29' });
+
+/** What members can report, why, and how an administrator can decide. */
+export const REPORT_KINDS = Object.freeze({ member: 'Member', photo: 'Photo', post: 'Event or news' });
+export const REPORT_REASONS = Object.freeze({
+  harassment: 'Insults, threats or harassment', hate: 'Hate or discrimination', sexual: 'Sexual or violent content', child: 'Harm to a child',
+  private: 'Shows private information without consent', false: 'False information or a fake identity', spam: 'Advertising or spam', illegal: 'Other illegal content', other: 'Something else',
+});
+export const REPORT_OUTCOMES = Object.freeze({ kept: 'No action needed', removed: 'Removed', deactivated: 'Account deactivated', handled: 'Handled another way' });
 
 export const STATUS = Object.freeze({
   UNCLAIMED: 'unclaimed',
@@ -57,7 +68,7 @@ export const ADMIN_LEVELS = Object.freeze([ROLE.MAIN, ROLE.MODERATOR, ROLE.ADMIN
  * its own copy in private.can(), see supabase/migrations/0001_schema.sql: change both together.
  */
 const ADMIN_MEMBER_CAN = ['view', 'registrations'];
-const MODERATOR_CAN = [...ADMIN_MEMBER_CAN, 'claims', 'members', 'batches', 'lists', 'duplicates', 'gallery', 'posts'];
+const MODERATOR_CAN = [...ADMIN_MEMBER_CAN, 'claims', 'members', 'batches', 'lists', 'duplicates', 'gallery', 'posts', 'reports'];
 export const PERMISSIONS = Object.freeze({
   super_admin: [...MODERATOR_CAN, 'deleteMembers', 'roles', 'import', 'export', 'settings', 'source', 'audit'],
   moderator: MODERATOR_CAN,
@@ -78,7 +89,7 @@ export const ROLE_GUIDE = Object.freeze({
   },
   moderator: {
     job: 'Edits member records, photos, events and news.',
-    does: ['Checks ID cards and decides registrations', 'Helps people who cannot claim their profile', 'Corrects, deactivates and reactivates members', 'Fills in batches, and tidies companies, lists and duplicates', 'Checks photos before they appear in the gallery', 'Posts events and news'],
+    does: ['Checks ID cards and decides registrations', 'Helps people who cannot claim their profile', 'Corrects, deactivates and reactivates members', 'Fills in batches, and tidies companies, lists and duplicates', 'Checks photos before they appear in the gallery', 'Posts events and news', 'Decides reports about members, photos and entries'],
     note: 'Cannot give roles, delete or export records, change the settings, or edit someone with an admin role.',
   },
   admin_member: {
@@ -115,6 +126,7 @@ export const LIMITS = Object.freeze({
   photoMinPx: 480,
   photosPerRequest: 10,
   openPhotoRequests: 3,
+  reportsPerDay: 10,
   csvMaxBytes: 5 * 1024 * 1024,
   csvMaxRows: 5000,
 });
