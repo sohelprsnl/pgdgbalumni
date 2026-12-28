@@ -6,6 +6,7 @@ import { overview } from './overview.js';
 import { membersTab } from './members.js';
 import { duplicatesTab, requestsTab } from './review.js';
 import { photosTab } from './photos.js';
+import { reportsTab } from './reports.js';
 import { importTab } from './import.js';
 import { batchesTab, companiesTab, listsTab } from './lists.js';
 import { namesTab } from './names.js';
@@ -16,7 +17,7 @@ import { ROLE_LABEL } from '../../config.js';
 
 /** key: [label, function that draws it, permission it needs] */
 const ALL_TABS = {
-  overview: ['Overview', overview, 'view'], ...(api.local.status().open ? { source: ['Workbook check', async (...a) => (await import('./source.js')).sourceTab(...a), 'source'] } : {}), members: ['Members', membersTab, 'view'], requests: ['Requests', requestsTab, 'registrations'], photos: ['Photos', photosTab, 'gallery'], import: ['Import', importTab, 'import'],
+  overview: ['Overview', overview, 'view'], ...(api.local.status().open ? { source: ['Workbook check', async (...a) => (await import('./source.js')).sourceTab(...a), 'source'] } : {}), members: ['Members', membersTab, 'view'], requests: ['Requests', requestsTab, 'registrations'], photos: ['Photos', photosTab, 'gallery'], reports: ['Reports', reportsTab, 'reports'], import: ['Import', importTab, 'import'],
   duplicates: ['Duplicates', duplicatesTab, 'duplicates'], batches: ['Batches', batchesTab, 'batches'], companies: ['Companies', companiesTab, 'lists'], lists: ['Lists', listsTab, 'lists'], names: ['Similar names', namesTab, 'lists'],
   roles: ['Roles', rolesTab, 'roles'], settings: ['Settings', settingsTab, 'settings'], audit: ['Audit log', auditTab, 'audit'],
 };

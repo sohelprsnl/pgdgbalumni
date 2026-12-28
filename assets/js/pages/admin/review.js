@@ -9,6 +9,9 @@ import { confirmBox, dialog, empty, onSubmit, options, run, statusBadge, toast }
 const TYPE = { registration: 'New registration', claim_help: 'Help with a claim', deletion: 'Account deletion' };
 const APPROVE = { registration: 'Check ID card', claim_help: 'Connect profile', deletion: 'Delete account' };
 
+/** delete-account.html promises this, and only a person can do it. */
+const EXCEL = 'Also remove the person from the original lists and from Excel files that were exported earlier, within 30 days of the request.';
+
 /** Asks for a clearer photo instead of declining. Resolves to true when it was sent. */
 const askAgain = (r) => dialog({
   title: `Ask ${r.name} for a new photo`,
@@ -63,14 +66,14 @@ export async function requestsTab(el) {
   const draw = async () => {
     data = await api.admin.listRequests();
     const card = (r) => html`<li class="card request"><div class="grow"><span class="tag tag-blue">${TYPE[r.type]}</span><h2>${r.name}</h2>
-      <p class="muted small">${r.newBatch ? html`<span class="tag tag-blue">New batch</span> ` : ''}${r.matches ? html`<span class="tag tag-blue">Possible existing record</span> ` : ''}${r.batchNumber ? `${batchName(r.batchNumber)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
+      <p class="muted small">${r.newBatch ? html`<span class="tag tag-blue">New batch</span> ` : ''}${r.matches ? html`<span class="tag tag-blue">Possible existing record</span> ` : ''}${r.batchNumber ? `${batchName(r.batchNumber)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'deletion' && !r.memberId ? html`<p class="small">Sent without a login. Confirm the identity first, then choose the record.</p>` : ''}${r.photos ? html`<p class="small">Also delete the photos this member sent (${r.photoCount} in the gallery).</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
       <div class="actions"><button class="btn" data-decline="${r.id}">Decline</button><button class="btn ${r.type === 'deletion' ? 'btn-danger' : 'btn-primary'}" data-approve="${r.id}" ${r.type === 'registration' && !r.hasCard ? html`disabled` : ''}>${APPROVE[r.type]}</button></div></li>`;
     render(el, html`${data.open.length ? html`<ul class="plain">${data.open.map(card)}</ul>` : empty('No open requests', 'New registrations, claim requests and deletion requests appear here.')}
       ${data.closed.length ? html`<h2>Handled</h2><div class="card"><ul class="list">${data.closed.map((r) => html`<li class="split"><span>${r.name}<span class="muted small block">${TYPE[r.type]}</span></span><span class="muted small">${r.status}, ${fmtDate(r.closedAt)}</span></li>`)}</ul></div>` : ''}`);
   };
   const act = (b, id, yes, extra) => run(b, async () => { await api.admin.resolveRequest(id, yes, extra); toast(yes ? 'Done.' : 'Request declined.'); await draw(); });
   on(el, 'click', '[data-decline]', async (e, b) => {
-    if (await confirmBox({ title: 'Decline this request?', text: 'A declined registration cannot log in, and its ID card photo is deleted. If you reactivate it later under Members, the person sends a new photo.', action: 'Decline' })) act(b, b.dataset.decline, false);
+    if (await confirmBox({ title: 'Decline this request?', text: data.open.find((x) => x.id === b.dataset.decline).type !== 'registration' ? 'Nothing changes in the records. Tell the person why, if you can reach them.' : 'A declined registration cannot log in, and its ID card photo is deleted. If you reactivate it later under Members, the person sends a new photo.', action: 'Decline' })) act(b, b.dataset.decline, false);
   });
   on(el, 'click', '[data-approve]', async (e, b) => {
     const r = data.open.find((x) => x.id === b.dataset.approve);
@@ -80,8 +83,23 @@ export async function requestsTab(el) {
       if (answer === 'ask' && await askAgain(r)) await run(b, draw);
       return undefined;
     }
+    if (r.type === 'deletion' && !r.memberId) {
+      const record = await dialog({
+        title: 'Delete a record',
+        body: html`<form novalidate><p>${r.name} asked for this without a login. Confirm the identity outside this app first, for example with a call to the number in the record.</p>
+          <div class="field"><label for="memberId">Record</label><select id="memberId" name="memberId">${options(data.everyone.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), '', 'Choose a record')}</select></div>
+          <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
+          <p class="small muted">The profile and login are removed permanently. ${EXCEL}</p>
+          <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-danger">Delete permanently</button></div></form>`,
+        setup: (d, close) => onSubmit($('form', d), async (v) => {
+          if (!v.memberId || !v.checked) toast(v.memberId ? 'Confirm that you checked the identity.' : 'Choose a record first.', 'error');
+          else close(v.memberId);
+        }),
+      });
+      return record ? act(b, r.id, true, { memberId: record }) : undefined;
+    }
     if (r.type === 'deletion') {
-      if (await confirmBox({ title: `Delete the account of ${r.name}?`, text: 'The profile and login are removed permanently.', action: 'Delete permanently', danger: true })) act(b, r.id, true);
+      if (await confirmBox({ title: `Delete the account of ${r.name}?`, text: `The profile and login are removed permanently. ${EXCEL}`, action: 'Delete permanently', danger: true })) act(b, r.id, true);
       return undefined;
     }
     const memberId = await dialog({

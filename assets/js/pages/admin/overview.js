@@ -11,7 +11,7 @@ const guide = (mine) => html`<section class="card"><h2>Who does what</h2>
   <p class="small muted">For every level: use contact details only for alumni work, and do not pass them on. Not sure about a decision? Ask a Main Admin first.</p></section>`;
 
 /** The permission behind each linked tab. A tile without access shows its number only. */
-const NEEDS = { '#photos': 'gallery', '#roles': 'roles', '#batches': 'batches', '#companies': 'lists', '#names': 'lists', '#duplicates': 'duplicates' };
+const NEEDS = { '#photos': 'gallery', '#reports': 'reports', '#roles': 'roles', '#batches': 'batches', '#companies': 'lists', '#names': 'lists', '#duplicates': 'duplicates' };
 
 export async function overview(el, params, me) {
   const s = await api.admin.stats();
@@ -32,6 +32,7 @@ export async function overview(el, params, me) {
       ${tile('Companies', s.companies, '#companies', 'Current employers')}
       ${tile('Open requests', s.openRequests, '#requests')}
       ${me.can.includes('gallery') ? tile('Photo requests', s.openPhotos, '#photos', 'Waiting for a check') : ''}
+      ${me.can.includes('reports') ? tile('Open reports', s.openReports, '#reports', 'Sent by members') : ''}
       ${tile('Possible duplicates', s.duplicates, '#duplicates')}
       ${me.can.includes('lists') ? tile('Similar names', s.similarNames, '#names', 'Same company or job?') : ''}
     </div>
