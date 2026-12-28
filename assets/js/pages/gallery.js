@@ -7,6 +7,7 @@ import { prepareGalleryPhoto } from '../core/image.js';
 import { albumTile, openViewer, photoAlt } from '../ui/album.js';
 import { confirmBox, dialog, empty, onSubmit, options, run, showErrors, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { reportDialog } from '../ui/safety.js';
 import { mountShell, pageHead } from '../ui/shell.js';
 
 const STATUS = { open: 'Waiting for a check', approved: 'Approved', declined: 'Declined' };
@@ -128,9 +129,10 @@ if (shell) {
       ${a.photos.length ? html`<ul class="photos">${a.photos.map((p, i) => html`<li><button data-open="${i}"><img src="${p.thumb}" width="${p.w}" height="${p.h}" alt="${p.caption || photoAlt(a.title, i, a.photos.length)}" loading="lazy"></button></li>`)}</ul>` : empty('This album is empty', 'Its photos were taken down.')}`);
     on(main, 'click', '[data-open]', (e, b) => openViewer({
       title: a.title, photos: a.photos, start: Number(b.dataset.open),
-      actions: () => (mayEdit ? html`<button class="btn btn-sm" data-act="remove">Remove photo</button>` : html`<button class="btn btn-sm" data-act="ask">Ask to take this photo down</button>`),
+      actions: () => (mayEdit ? html`<button class="btn btn-sm" data-act="remove">Remove photo</button>` : html`<button class="btn btn-sm" data-act="ask">Ask to take this photo down</button><button class="btn btn-sm" data-act="report">Report</button>`),
       onAction: async (what, p, close) => {
-        if (what === 'ask') {
+        if (what === 'report') await reportDialog({ kind: 'photo', id: p.id });
+        else if (what === 'ask') {
           await dialog({
             title: 'Ask to take this photo down',
             body: html`<form novalidate><p>An administrator reads your message and decides. The other members do not see it.</p><div class="field"><label for="reason">Why should it be removed?</label><textarea id="reason" name="reason" rows="3" maxlength="300"></textarea></div><div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Send request</button></div></form>`,

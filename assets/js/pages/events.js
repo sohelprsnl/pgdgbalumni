@@ -4,6 +4,7 @@ import { $, html, on, render } from '../core/html.js';
 import { confirmBox, dialog, onSubmit, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { postItem } from '../ui/posts.js';
+import { reportDialog } from '../ui/safety.js';
 import { mountShell, pageHead } from '../ui/shell.js';
 
 const SHOWN = 10;
@@ -26,7 +27,7 @@ if (shell) {
     setup: (d, close) => onSubmit($('form', d), async (v) => { await api.posts.save(p.id || null, { ...v, kind }); close(true); }),
   });
 
-  const buttons = (p) => (data.mayEdit ? html`<button class="btn btn-sm" data-edit="${p.id}" aria-label="Edit ${p.title}">Edit</button><button class="btn btn-sm btn-danger-text" data-del="${p.id}" aria-label="Delete ${p.title}">Delete</button>` : '');
+  const buttons = (p) => (data.mayEdit ? html`<button class="btn btn-sm" data-edit="${p.id}" aria-label="Edit ${p.title}">Edit</button><button class="btn btn-sm btn-danger-text" data-del="${p.id}" aria-label="Delete ${p.title}">Delete</button>` : html`<button class="btn btn-sm" data-report="${p.id}" aria-label="Report ${p.title}">Report</button>`);
   const items = (list) => html`<ul class="posts">${list.map((p) => postItem(p, buttons(p)))}</ul>`;
   const cut = (key) => html`${items(data[key].slice(0, more[key]))}${data[key].length > more[key] ? html`<p><button class="btn" data-more="${key}">Show more</button></p>` : ''}`;
 
@@ -46,6 +47,7 @@ if (shell) {
     const p = find(b.dataset.del);
     if (await confirmBox({ title: `Delete “${p.title}”?`, text: 'It disappears for everyone. This cannot be undone.', action: 'Delete', danger: true })) await run(b, async () => { await api.posts.remove(p.id); toast('Deleted.'); await draw(); });
   });
+  on(main, 'click', '[data-report]', (e, b) => reportDialog({ kind: 'post', id: b.dataset.report }));
   on(main, 'click', '[data-more]', (e, b) => { more[b.dataset.more] += SHOWN; run(null, draw); });
 
   const target = location.hash.slice(3);

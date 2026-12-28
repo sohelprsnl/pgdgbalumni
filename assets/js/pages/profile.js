@@ -12,6 +12,7 @@ import { programDefault } from '../ui/batch.js';
 import { collect, educationItem, extraList, extraPlaceholder, historyPlaceholder, jobItem, linkRows, mountHistory } from '../ui/history.js';
 import { icon } from '../ui/icons.js';
 import { enableAdd } from '../ui/lists.js';
+import { askBlock, reportDialog } from '../ui/safety.js';
 import { mountShell, pageHead } from '../ui/shell.js';
 
 const params = new URLSearchParams(location.search);
@@ -83,8 +84,12 @@ async function show({ me, main }, id) {
     ${asMembers ? sharingCard() : ''}
     ${view.isSelf ? html`<section class="card"><div class="split"><strong>Profile completion</strong><strong>${me.completion.percent}%</strong></div>${meter(me.completion.percent, 'Profile completion')}
       ${me.completion.missing.length ? html`<p class="small muted">Still missing: ${me.completion.missing.join(', ')}</p>` : ''}<p class="small muted">This page shows everything you entered. Details marked “Hidden” are only for you. Member ID ${me.member.memberNo}</p></section>` : ''}
-    <div class="grid-2">${SECTIONS.map(section)}</div>`);
+    <div class="grid-2">${SECTIONS.map(section)}</div>
+    ${own || view.unclaimed ? '' : html`<p class="safety"><span class="muted small">Is something wrong with this profile?</span> <button class="btn btn-sm" data-report>${icon('flag')} Report</button> <button class="btn btn-sm" data-block>${icon('ban')} Block</button></p>`}`);
   applyWidths(main);
+  const gone = () => { toast(`${view.fullName} is blocked.`); setTimeout(() => { location.href = 'directory.html'; }, 900); };
+  $('[data-report]', main)?.addEventListener('click', async () => { if (await reportDialog({ kind: 'member', id, name: view.fullName }) === 'blocked') gone(); });
+  $('[data-block]', main)?.addEventListener('click', async (e) => { const b = e.currentTarget; if (await askBlock(view.fullName)) await run(b, async () => { await api.safety.block(id); gone(); }); });
   $('[data-cv]', main)?.addEventListener('click', (e) => run(e.currentTarget, () => import('./admin/cv.js').then((s) => s.cvDialog(id))));
 }
 

@@ -5,7 +5,7 @@ import { fmtDate, inline } from '../core/format.js';
 import { confirmBox, dialog, onSubmit, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { install, onInstallChange } from '../ui/pwa.js';
-import { mountShell, pageHead } from '../ui/shell.js';
+import { legalLinks, mountShell, pageHead } from '../ui/shell.js';
 
 const shell = await mountShell({ active: 'settings', title: 'Settings', allowPending: true });
 if (shell) {
@@ -39,10 +39,19 @@ if (shell) {
         <div class="field"><label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password"><p class="hint">At least 10 characters, with letters and numbers.</p></div>
         <div class="field"><label for="confirm">Confirm new password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password"></div>
         <button class="btn btn-primary">Change password</button></form></section>
+      <section class="card" id="blocked"></section>
       <section class="card"><h2>Close your account</h2><div id="leave"></div></section>
+      <section class="card"><h2>Rules and privacy</h2><p>What is allowed here, what we store and who sees it. To report a member, a photo or an entry, use Report on the page where you see it.</p><p class="legal-links">${legalLinks()}</p></section>
     </div>`);
   visibility();
-  if (location.hash === '#visibility') $('#visibility').scrollIntoView();
+
+  const drawBlocked = async () => {
+    const list = await api.safety.blocked();
+    render($('#blocked'), html`<h2>Blocked members</h2>${list.length ? html`<p class="small muted">You and these members do not see each other here.</p><ul class="list">${list.map((b) => html`<li class="split"><span>${b.name}<span class="small muted block">Since ${fmtDate(b.at)}</span></span><button class="btn btn-sm" data-unblock="${b.id}" aria-label="Unblock ${b.name}">Unblock</button></li>`)}</ul>`
+      : html`<p>You have not blocked anyone. To block a member, open the profile and choose Block at the bottom.</p>`}`);
+  };
+  await run(null, drawBlocked);
+  on(main, 'click', '[data-unblock]', (e, b) => run(b, async () => { await api.safety.unblock(b.dataset.unblock); toast('Unblocked. You can see each other again.'); await drawBlocked(); }));
 
   on(main, 'change', '[data-cat]', async (e, box) => {
     const cat = CATEGORIES.find((c) => c.key === box.dataset.cat);
@@ -72,9 +81,10 @@ if (shell) {
 
   const leave = () => render($('#leave'), html`${me.isOwner ? html`<p>You are the owner of this network. Your account always stays a Main Admin, so it cannot be deactivated or deleted.</p>` : me.deletionRequested
     ? html`<p>Your deletion request is waiting for an administrator.</p><button class="btn" data-leave="cancel">Withdraw request</button>`
-    : html`<p>Deactivate to hide your profile and stop logging in. An administrator can bring it back. Deletion removes your record for good.</p>
+    : html`<p>Deactivate to hide your profile and stop logging in. An administrator can bring it back. Deletion removes your record for good. <a href="delete-account.html">What is deleted?</a></p>
       <div class="actions"><button class="btn" data-leave="deactivate">Deactivate account</button><button class="btn btn-danger" data-leave="delete">Request deletion</button></div>`}`);
   leave();
+  if (['#visibility', '#leave', '#blocked'].includes(location.hash)) $(location.hash).scrollIntoView();
   on(main, 'click', '[data-leave]', async (e, b) => {
     const what = b.dataset.leave;
     if (what === 'cancel') {
@@ -87,9 +97,9 @@ if (shell) {
     } else {
       await dialog({
         title: 'Request account deletion',
-        body: html`<form novalidate><p>An administrator reviews the request, then removes your profile and login permanently.</p><div class="field"><label for="reason">Reason (optional)</label><textarea id="reason" name="reason" rows="3" maxlength="500"></textarea></div>
+        body: html`<form novalidate><p>An administrator reviews the request, then removes your profile and login permanently.</p><label class="check"><input type="checkbox" name="photos" value="1"><span>Also delete the photos I sent to the gallery. Otherwise they stay, without my name.</span></label><div class="field"><label for="reason">Reason (optional)</label><textarea id="reason" name="reason" rows="3" maxlength="500"></textarea></div>
           <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-danger">Send request</button></div></form>`,
-        setup: (d, close) => onSubmit($('form', d), async (v) => { await api.members.requestDeletion(v.reason); close(true); toast('Request sent.'); }),
+        setup: (d, close) => onSubmit($('form', d), async (v) => { await api.members.requestDeletion(v.reason, v.photos === '1'); close(true); toast('Request sent.'); }),
       });
       me = await api.members.me();
     }

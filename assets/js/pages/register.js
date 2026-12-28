@@ -23,7 +23,7 @@ render(box, html`<h1>Register</h1>
     ${batchPanel()}
     ${idCardField()}
     ${passwordFields()}
-    <div class="field"><label class="check"><input type="checkbox" name="consent" value="1"><span>I completed PGD-GB and agree that my profile is stored on this site. I choose in Settings what other members can see.</span></label></div>
+    <div class="field"><label class="check"><input type="checkbox" name="consent" value="1"><span>I completed PGD-GB and agree that my profile is stored on this site. I choose in Settings what other members can see. I accept the <a href="terms.html" target="_blank">Terms of use</a> and have read the <a href="privacy.html" target="_blank">Privacy policy</a>.</span></label></div>
     <button class="btn btn-primary btn-block">Create account</button>
   </form>
   <p class="small">Already have an account? <a href="login.html">Log in</a></p>`);
