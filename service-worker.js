@@ -7,19 +7,19 @@
  *
  * Raise VERSION with every release, and add new files to SHELL.
  */
-const VERSION = 'online-202612281217';
+const VERSION = 'online-202612290044';
 const CACHE = `pgdgb-${VERSION}`;
 const js = (dir, names) => names.map((n) => `assets/js/${dir}${n}.js`);
 const SHELL = [
-  ...['index', 'login', 'register', 'claim', 'home', 'dashboard', 'directory', 'events', 'gallery', 'batches', 'companies', 'industries', 'careers', 'profile', 'settings', 'admin'].map((p) => `${p}.html`),
+  ...['index', 'login', 'register', 'claim', 'home', 'dashboard', 'directory', 'events', 'gallery', 'batches', 'companies', 'industries', 'careers', 'profile', 'settings', 'admin', 'privacy', 'terms', 'delete-account'].map((p) => `${p}.html`),
   'manifest.json', 'assets/css/app.css', 'assets/fonts/source-serif-4-latin-wght-normal.woff2', 'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 
   ...js('', ['api', 'config']),
   ...js('core/', ['choices', 'csv', 'cv', 'docx', 'download', 'extras', 'fields', 'format', 'history', 'html', 'image', 'names', 'preview', 'universities', 'url', 'whatsapp', 'xlsx', 'zip']),
   ...js('backend/', ['importer', 'search', 'visibility']),
-  ...js('backend-supabase/', ['admin', 'auth', 'captcha', 'client', 'connection', 'gallery', 'members', 'posts', 'shared']),
-  ...js('ui/', ['album', 'auth-layout', 'batch', 'charts', 'components', 'history', 'icons', 'id-card', 'lists', 'posts', 'pwa', 'shell', 'suggest']),
-  ...js('pages/', ['claim', 'dashboard', 'directory', 'events', 'gallery', 'groups', 'home', 'login', 'profile', 'register', 'settings']),
-  ...js('pages/admin/', ['cv', 'import', 'index', 'lists', 'members', 'names', 'overview', 'photos', 'review', 'system']),
+  ...js('backend-supabase/', ['admin', 'auth', 'captcha', 'client', 'connection', 'gallery', 'members', 'posts', 'safety', 'shared']),
+  ...js('ui/', ['album', 'auth-layout', 'batch', 'charts', 'components', 'history', 'icons', 'id-card', 'lists', 'posts', 'pwa', 'safety', 'shell', 'suggest']),
+  ...js('pages/', ['claim', 'dashboard', 'delete-account', 'directory', 'events', 'gallery', 'groups', 'home', 'login', 'profile', 'register', 'settings']),
+  ...js('pages/admin/', ['cv', 'import', 'index', 'lists', 'members', 'names', 'overview', 'photos', 'reports', 'review', 'system']),
 ];
 
 self.addEventListener('install', (e) => {
