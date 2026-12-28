@@ -26,6 +26,13 @@ export const directoryTabs = (active) => html`<nav class="tabs" aria-label="Dire
 /** These three pages open without a login. They are plain HTML, so they also open when the database is away. */
 export const legalLinks = () => html`<a href="privacy.html">Privacy policy</a> <a href="terms.html">Terms of use</a> <a href="delete-account.html">Delete account</a>`;
 
+/**
+ * Search words are often names, so they stay out of the page address: the web host and the browser history never get them.
+ * They travel to the directory in this tab's own storage, and the directory then keeps them in its history entry.
+ */
+const SEARCH = 'pgdgb.search';
+export const takeSearch = () => { const q = sessionStorage.getItem(SEARCH) || ''; sessionStorage.removeItem(SEARCH); return q; };
+
 export const brand = () => html`<img src="assets/icons/icon.svg" alt="" width="36" height="36"><span><strong>PGD-GB IBA-DU</strong> Alumni Network</span>`;
 
 /**
@@ -61,7 +68,7 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
     <div class="page">
       <header class="topbar">
         <button class="icon-btn only-mobile" data-menu aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">${icon('menu')}</button>
-        <form class="search" role="search" action="directory.html"><label class="sr" for="global-q">Search alumni</label>${icon('search')}<input id="global-q" name="q" type="search" placeholder="Search alumni" autocomplete="off"></form>
+        <form class="search" role="search" action="directory.html"><label class="sr" for="global-q">Search alumni</label>${icon('search')}<input id="global-q" type="search" placeholder="Search alumni" autocomplete="off"></form>
         <a class="me" href="profile.html" aria-label="My profile">${avatar(me.member, 'sm')}</a>
       </header>
       ${api.local.status().open ? html`<p class="demo-strip real-strip"><strong>Real alumni records, on this computer only.</strong> As administrator you see every detail here. Members would not. Do not share this screen.</p>` : APP.demo ? html`<p class="demo-strip">Test version. The people and events are invented, and everything stays in this browser.</p>` : ''}
@@ -82,6 +89,7 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
   $('[data-menu]').addEventListener('click', () => setMenu(true));
   on(document, 'click', '[data-menu-close]', () => setMenu(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  on(document, 'submit', 'form[role="search"]', (e, form) => { e.preventDefault(); sessionStorage.setItem(SEARCH, $('input', form).value.trim()); location.href = 'directory.html'; });
   $$('[data-logout]').forEach((b) => b.addEventListener('click', async () => { await api.auth.logout(); location.href = 'login.html'; }));
 
   const main = $('#main');
