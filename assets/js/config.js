@@ -8,7 +8,7 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.9.0',
+  version: '1.10.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -73,7 +73,7 @@ export const PRIVATE_FIELDS = Object.freeze(['dob', 'birthday', 'birthYear', 'ag
 export const ROLE_GUIDE = Object.freeze({
   super_admin: {
     job: 'Has full access and gives the other roles.',
-    does: ['Gives and removes admin roles', 'Decides deletion requests and deletes records', 'Exports members to Excel and imports records', 'Changes the settings and reads the audit log', 'Can also do everything a Moderator does'],
+    does: ['Adds administrators, and changes or removes their roles', 'Decides deletion requests and deletes records', 'Exports members to Excel and imports records', 'Changes the settings and reads the audit log', 'Can also do everything a Moderator does'],
     note: 'Have at least two Main Admins, so the site does not depend on one person.',
   },
   moderator: {

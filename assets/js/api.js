@@ -30,7 +30,7 @@ export const api = {
     listCompanies: admin.listCompanies, saveCompany: admin.saveCompany, deleteCompany: admin.deleteCompany,
     listEntries: admin.listEntries, renameEntry: admin.renameEntry, deleteEntry: admin.deleteEntry,
     nameGroups: admin.nameGroups, combineNames: admin.combineNames, keepApart: admin.keepApart, undoAlias: admin.undoAlias,
-    listUsers: admin.listUsers, setRole: admin.setRole, getSettings: admin.getSettings, saveSettings: admin.saveSettings, auditLog: admin.auditLog,
+    listUsers: admin.listUsers, setRole: admin.setRole, findPeople: admin.findPeople, listPlanned: admin.listPlanned, planRole: admin.planRole, getSettings: admin.getSettings, saveSettings: admin.saveSettings, auditLog: admin.auditLog,
   },
   gallery: {
     albums: gallery.albums, album: gallery.album, highlights: gallery.highlights, send: gallery.sendPhotos, withdraw: gallery.withdraw, askRemoval: gallery.askRemoval,
