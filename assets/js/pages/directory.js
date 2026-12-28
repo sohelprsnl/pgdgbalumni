@@ -7,7 +7,7 @@ import { batchName, plural } from '../core/format.js';
 import { ADD, addableOptions, confirmBox, empty, groupedOptions, memberCard, options, pager, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { enableFilterAdd } from '../ui/lists.js';
-import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
+import { directoryTabs, mountShell, pageHead, takeSearch } from '../ui/shell.js';
 
 const KEYS = ['q', 'program', 'batch', 'company', 'designation', 'industry', 'department', 'location', 'level', 'career', 'completion', 'sort'];
 /** The category a filter depends on. Without it, the filter would always come back empty. */
@@ -25,6 +25,7 @@ if (shell) {
   const { main } = shell;
   const params = new URLSearchParams(location.search);
   const filters = Object.fromEntries(KEYS.map((k) => [k, params.get(k) || '']));
+  filters.q = takeSearch() || history.state?.q || filters.q; // a new search, then a reload or the back button, then an old link
   let page = Number(params.get('page')) || 1;
   const [opt, first] = await Promise.all([api.members.filterOptions(), api.members.directory()]);
   const isLocked = (k) => first.locked.includes(NEEDS[k]);
@@ -58,9 +59,9 @@ if (shell) {
   const update = async () => {
     const r = await api.members.directory({ filters, page });
     page = r.page;
-    const q = new URLSearchParams(KEYS.filter((k) => filters[k]).map((k) => [k, filters[k]]));
+    const q = new URLSearchParams(KEYS.filter((k) => k !== 'q' && filters[k]).map((k) => [k, filters[k]]));
     if (page > 1) q.set('page', page);
-    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+    history.replaceState({ q: filters.q }, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
     $('[data-count]', main).textContent = active() ? `(${active()})` : '';
     render(results, r.total ? html`<p class="muted small">${plural(r.total, 'member')} found</p><div class="cards">${r.items.map(memberCard)}</div>${r.pages > 1 ? pager(r) : ''}`
       : html`${empty('No members match', 'Try fewer words or filters. The search leaves out details that a member hides, and details you do not share yourself.', html`<button class="btn" data-clear>Clear search and filters</button>`)}`);
