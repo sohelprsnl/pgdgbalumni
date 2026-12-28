@@ -2,7 +2,7 @@
 import { api } from '../../api.js';
 import { ADMIN_LEVELS, LOCAL_CHECK, ROLE, ROLE_GUIDE, ROLE_LABEL } from '../../config.js';
 import { fileDate, saveFile } from '../../core/download.js';
-import { batchName, fmtDateTime, fold, plural } from '../../core/format.js';
+import { batchName, fmtDate, fmtDateTime, plural } from '../../core/format.js';
 import { $, debounce, html, on, render } from '../../core/html.js';
 import { confirmBox, dialog, empty, onSubmit, options, run, statusBadge, toast } from '../../ui/components.js';
 import { icon } from '../../ui/icons.js';
@@ -10,46 +10,79 @@ import { batchForm, isIncomplete } from './lists.js';
 
 const levelInfo = (level) => `${ROLE_GUIDE[level].does.join('. ')}.`;
 
+/** Step 1: find the person. Resolves to one item of findPeople(), or null. */
+const findPerson = () => dialog({
+  title: 'Add administrator',
+  body: html`<div class="field"><label for="r-q">Find the person</label><input id="r-q" type="search" autocomplete="off" aria-describedby="r-hint"><p class="hint" id="r-hint">Name, batch or PGD-GB ID, for example “rahman 11” or “00047”.</p></div><div id="r-found" aria-live="polite"></div>`,
+  setup: (d, close) => {
+    let items = [], last = '';
+    $('#r-q', d).addEventListener('input', debounce((e) => run(null, async () => {
+      const q = last = e.target.value, r = q.trim() ? await api.admin.findPeople(q) : null;
+      if (q !== last) return; // a newer search is on its way
+      items = r?.items || [];
+      render($('#r-found', d), !r ? '' : items.length ? html`<ul class="list">${items.map((u) => html`<li class="split"><span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${[u.memberNo, u.batchNumber && batchName(u.batchNumber), u.company].filter(Boolean).join(', ')}</span><span class="small block">${u.role !== ROLE.MEMBER ? `Is ${ROLE_LABEL[u.role]} now` : u.planned ? `Chosen as ${ROLE_LABEL[u.planned]}, waiting` : u.approved ? 'Has a login' : 'No approved login yet'}</span></span>${u.isOwner ? html`<span class="tag tag-blue">Owner</span>` : html`<button class="btn btn-sm btn-primary" data-person="${u.memberId}" aria-label="Choose ${u.fullName}">Choose</button>`}</li>`)}</ul>${r.total > items.length ? html`<p class="muted small">${r.total - items.length} more. Type more of the name, or add the batch.</p>` : ''}`
+        : html`<p class="muted">Nobody found. Check the spelling, or add the person under <a href="#members" data-close>Members</a> first.</p>`);
+    }), 200));
+    on(d, 'click', '[data-person]', (e, b) => close(items.find((x) => x.memberId === b.dataset.person)));
+    $('#r-q', d).focus();
+  },
+});
+
+/** Step 2: choose the role. Resolves to the role, or null. `waits` is true for someone without an approved login. */
+const chooseRole = (name, current, waits) => dialog({
+  title: `Admin role for ${name}`,
+  body: html`<form novalidate>${waits ? html`<p class="notice">This person has no approved login yet. The role waits and gives no rights. After they claim their profile, you confirm it here once.</p>` : ''}<fieldset class="levels"><legend class="sr">Role</legend>${ADMIN_LEVELS.map((level) => html`<label class="check"><input type="radio" name="role" value="${level}" ${current === level ? html`checked` : ''}><span><strong>${ROLE_LABEL[level]}</strong><span class="muted small block">${levelInfo(level)}</span></span></label>`)}</fieldset>
+    <p class="small">Give the lowest role that is enough for the work. Every role sees email addresses and phone numbers. An Admin Member does not see date of birth, birth year, age, gender, address, CGPA, education results and personal social media.</p>
+    <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">${waits ? 'Save as waiting' : 'Give this role'}</button></div></form>`,
+  setup: (d, close) => onSubmit($('form', d), async ({ role }) => { if (role) close(role); else toast('Choose a role first.', 'error'); }),
+});
+
+const sureMain = (name) => confirmBox({ title: `Make ${name} a Main Admin?`, text: 'A Main Admin can do everything: add and remove other administrators, delete records and export all members. Only the owner is protected. Nobody can remove the owner.', action: 'Make Main Admin' });
+
 export async function rolesTab(el) {
-  let users, q = '';
-  render(el, html`<section class="card"><h2>Add an admin</h2><p>Find a registered member by name, then choose a level. Any number of people can hold each level, but give the lowest level that is enough for the work.</p>
-      <div class="field finder"><label for="r-q">Name of the member</label><input id="r-q" type="search" autocomplete="off" placeholder="Type at least 2 letters"></div><div id="r-found" aria-live="polite"></div></section>
+  let users, planned;
+  render(el, html`<section class="card"><h2>Administrators</h2><p class="muted">Only a Main Admin can add, change or remove them. Every change is in the audit log.</p><p><button class="btn btn-primary" data-add>${icon('plus')} Add administrator</button></p></section>
     <div id="r-list"></div>`);
-  const about = (u) => html`<span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${u.memberNo}, ${u.email}</span></span>`;
-  const drawFound = () => {
-    const words = fold(q).split(' ').filter(Boolean), found = users.filter((u) => u.role === ROLE.MEMBER && words.every((w) => fold(`${u.fullName} ${u.email} ${u.memberNo}`).includes(w)));
-    render($('#r-found', el), q.trim().length < 2 ? '' : found.length ? html`<ul class="list">${found.slice(0, 8).map((u) => html`<li class="split">${about(u)}${u.status === 'verified' ? html`<button class="btn btn-sm btn-primary" data-choose="${u.memberId}">Choose level</button>` : statusBadge(u.status)}</li>`)}</ul>${found.length > 8 ? html`<p class="muted small">${found.length - 8} more. Type more of the name.</p>` : ''}`
-      : html`<p class="muted">Nobody found. The person has to register first, and must not have an admin role already.</p>`);
-  };
+  const about = (u) => html`<span><strong>${u.fullName}</strong>${u.isOwner ? html` <span class="tag tag-blue">Owner</span>` : ''}${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${u.memberNo}, ${u.email}</span></span>`;
+  const waiting = () => html`<section class="card"><h2>Waiting <span class="tag">${planned.length}</span></h2><p class="muted small">These people have no admin rights yet. When someone has claimed the profile, make sure it really is that person, for example with a phone call, and then confirm.</p>
+    <ul class="list">${planned.map((p) => html`<li class="split"><span><strong>${p.fullName}</strong> <span class="tag tag-blue">${ROLE_LABEL[p.role]}</span><span class="muted small block">${[p.memberNo, p.batchNumber && batchName(p.batchNumber), `chosen by ${p.by} on ${fmtDate(p.at)}`].filter(Boolean).join(', ')}</span><span class="small block">${p.ready ? `Has a login now: ${p.email}` : p.status === 'unclaimed' ? 'Has not claimed the profile yet' : 'Registration is not approved yet'}</span></span>
+      <span class="actions">${p.ready ? html`<button class="btn btn-sm btn-primary" data-confirm="${p.memberId}">Confirm</button>` : html`<button class="btn btn-sm" data-plan="${p.memberId}">Change role</button>`}<button class="btn btn-sm btn-danger-text" data-unplan="${p.memberId}">Remove</button></span></li>`)}</ul></section>`;
   const draw = () => {
-    drawFound();
-    render($('#r-list', el), html`${users.filter((u) => u.role === ROLE.MAIN).length < 2 ? html`<p class="notice"><strong>There is only one Main Admin.</strong> Add a second one, so that the network does not depend on one person.</p>` : ''}${ADMIN_LEVELS.map((level) => {
+    render($('#r-list', el), html`${planned.length ? waiting() : ''}${users.filter((u) => u.role === ROLE.MAIN).length < 2 ? html`<p class="notice"><strong>There is only one Main Admin.</strong> Add a second one, so that the network does not depend on one person.</p>` : ''}${ADMIN_LEVELS.map((level) => {
       const list = users.filter((u) => u.role === level);
       return html`<section class="card"><h2>${ROLE_LABEL[level]} <span class="tag">${list.length}</span></h2><p class="muted small">${levelInfo(level)}</p>
-        ${list.length ? html`<ul class="list">${list.map((u) => html`<li class="split">${about(u)}<span class="actions"><button class="btn btn-sm" data-choose="${u.memberId}">Change level</button><button class="btn btn-sm btn-danger-text" data-remove="${u.memberId}">Remove role</button></span></li>`)}</ul>` : html`<p>Nobody yet.</p>`}</section>`;
+        ${list.length ? html`<ul class="list">${list.map((u) => html`<li class="split">${about(u)}${u.isOwner ? html`<span class="muted small">Nobody can change or remove the owner</span>` : ''}<span class="actions" ${u.isOwner ? html`hidden` : ''}><button class="btn btn-sm" data-choose="${u.memberId}">Change role</button><button class="btn btn-sm btn-danger-text" data-remove="${u.memberId}">Remove role</button></span></li>`)}</ul>` : html`<p>Nobody yet.</p>`}</section>`;
     })}`);
   };
   const reload = async () => {
     if (!(await api.members.me()).can.includes('roles')) { location.reload(); return; } // someone who changed their own level
-    users = await api.admin.listUsers();
+    [users, planned] = await Promise.all([api.admin.listUsers(), api.admin.listPlanned()]);
     draw();
   };
-  $('#r-q', el).addEventListener('input', debounce((e) => { q = e.target.value; drawFound(); }, 120));
-  on(el, 'click', '[data-choose]', async (e, b) => {
-    const u = users.find((x) => x.memberId === b.dataset.choose);
-    const done = await dialog({
-      title: `Admin level for ${u.fullName}`,
-      body: html`<form novalidate><fieldset class="levels"><legend class="sr">Level</legend>${ADMIN_LEVELS.map((level) => html`<label class="check"><input type="radio" name="role" value="${level}" ${u.role === level ? html`checked` : ''}><span><strong>${ROLE_LABEL[level]}</strong><span class="muted small block">${levelInfo(level)}</span></span></label>`)}</fieldset>
-        <p class="small">Every level sees email addresses and phone numbers. An Admin Member does not see date of birth, birth year, age, gender, address, CGPA, education results and personal social media.</p>
-        <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Save level</button></div></form>`,
-      setup: (d, close) => onSubmit($('form', d), async ({ role }) => {
-        if (!role) { toast('Choose a level first.', 'error'); return; }
-        await api.admin.setRole(u.memberId, role);
-        close(true);
-        toast(`${u.fullName} is now ${ROLE_LABEL[role]}.`);
-      }),
+  const give = async ({ memberId, fullName }, current, waits) => {
+    const role = await chooseRole(fullName, current, waits);
+    if (!role || role === current || (role === ROLE.MAIN && !(await sureMain(fullName)))) return;
+    await run(null, async () => {
+      await (waits ? api.admin.planRole : api.admin.setRole)(memberId, role);
+      toast(waits ? `Saved. ${fullName} waits as ${ROLE_LABEL[role]}.` : `${fullName} is now ${ROLE_LABEL[role]}.`);
+      await reload();
     });
-    if (done) { q = $('#r-q', el).value = ''; await run(null, reload); }
+  };
+  $('[data-add]', el).addEventListener('click', async () => {
+    const u = await findPerson();
+    if (u) await give(u, u.role === ROLE.MEMBER ? u.planned : u.role, !u.approved);
+  });
+  on(el, 'click', '[data-choose]', (e, b) => { const u = users.find((x) => x.memberId === b.dataset.choose); give(u, u.role, false); });
+  on(el, 'click', '[data-plan]', (e, b) => { const p = planned.find((x) => x.memberId === b.dataset.plan); give(p, p.role, true); });
+  on(el, 'click', '[data-confirm]', async (e, b) => {
+    const p = planned.find((x) => x.memberId === b.dataset.confirm);
+    if (!(await confirmBox({ title: `Confirm ${p.fullName} as ${ROLE_LABEL[p.role]}?`, text: `The login uses ${p.email}. Confirm only if you are sure that this login belongs to ${p.fullName}. ${levelInfo(p.role)}`, action: 'Confirm role' }))) return;
+    await run(b, async () => { await api.admin.setRole(p.memberId, p.role); toast(`${p.fullName} is now ${ROLE_LABEL[p.role]}.`); await reload(); });
+  });
+  on(el, 'click', '[data-unplan]', async (e, b) => {
+    const p = planned.find((x) => x.memberId === b.dataset.unplan);
+    if (!(await confirmBox({ title: `Remove the waiting role of ${p.fullName}?`, text: 'The profile stays as it is.', action: 'Remove', danger: true }))) return;
+    await run(b, async () => { await api.admin.planRole(p.memberId, ''); toast('Waiting role removed.'); await reload(); });
   });
   on(el, 'click', '[data-remove]', async (e, b) => {
     const u = users.find((x) => x.memberId === b.dataset.remove);

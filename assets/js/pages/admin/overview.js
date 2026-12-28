@@ -20,6 +20,7 @@ export async function overview(el, params, me) {
     return !NEEDS[href] || me.can.includes(NEEDS[href]) ? html`<a class="card stat" href="${href}">${inner}</a>` : html`<div class="card stat">${inner}</div>`;
   };
   render(el, html`
+    ${s.rolesToConfirm ? html`<p class="notice"><strong>${s.rolesToConfirm === 1 ? 'One new administrator waits' : `${s.rolesToConfirm} new administrators wait`} for your confirmation.</strong> <a href="#roles">Open Roles</a></p>` : ''}
     <div class="grid-tiles">
       ${tile('Total alumni', s.total, '#members')}
       ${tile('Registered members', s.registered, '#roles', 'Have a login')}
