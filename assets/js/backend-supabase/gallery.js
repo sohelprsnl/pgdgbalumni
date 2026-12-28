@@ -2,6 +2,7 @@
 import { GALLERY_TYPES, LIMITS } from '../config.js';
 import { clean, compareBatch, parseDate } from '../core/format.js';
 import { AppError, removeFiles, rpc, session, signedLinks, smallPath, stopOn, upload } from './client.js';
+import { needTerms } from './members.js';
 import { needId } from './shared.js';
 
 const linksFor = (paths) => signedLinks('gallery', paths);
@@ -48,6 +49,7 @@ function checkAlbum(form) {
 
 /** `chosen` holds the prepared photos as { blob, small, w, h }. The small copy is for lists and covers. */
 export async function sendPhotos(form, chosen) {
+  await needTerms();
   const { errors, values } = form.albumId ? { errors: {}, values: null } : checkAlbum(form);
   if (!chosen?.length) errors.files = 'Choose at least one photo';
   else if (chosen.length > LIMITS.photosPerRequest) errors.files = `Send at most ${LIMITS.photosPerRequest} photos at a time`;

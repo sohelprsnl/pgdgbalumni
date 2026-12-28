@@ -5,5 +5,10 @@
  */
 export const PROJECT_URL = 'https://fsbfbfxypsunrqpkahdz.supabase.co';
 export const PUBLISHABLE_KEY = 'sb_publishable_KLS-H_-nzTTzT07GnFfvog_3yGu4GMT';
+/**
+ * The login for the reviewers of Google Play: { email, url, key }. It opens another project that holds invented people only,
+ * so it does not exist in the database of the real members and no rule there has to hold it back. Empty: no such login.
+ */
+export const REVIEW = null;
 /** The public site key of Cloudflare Turnstile. Empty: no protection against robots. */
 export const CAPTCHA_KEY = '0x4AAAAAAHD3zTUvRFPYQPhf';

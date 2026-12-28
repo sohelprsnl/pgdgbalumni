@@ -30,15 +30,22 @@ export async function me() {
   last = {
     member, email: r.email, role: r.role, isOwner: r.isOwner === true, verified, sharing, completion: done,
     isAdmin: verified && r.role !== ROLE.MEMBER, can: verified ? PERMISSIONS[r.role] || [] : [],
-    idCardSent: r.idCardSent, idCardNote: r.idCardNote, deletionRequested: r.deletionRequested,
+    idCardSent: r.idCardSent, idCardNote: r.idCardNote, deletionRequested: r.deletionRequested, termsDue: r.termsDue,
   };
   return last;
 }
 /** What this person may do, for a menu or a button. The database checks each action itself. */
 export const may = async (permission) => (last || await me()).can.includes(permission);
 
+/** Before saving a profile, sending photos and posting. The database checks it too, but this comes before a file is sent. */
+export async function needTerms() {
+  if (last?.termsDue === false || !(await me()).termsDue) return;
+  throw new AppError('Please accept the Terms of use first. Reload the page to see them.', 'terms');
+}
+
 export async function updateMe(patch) {
   const [now, options] = await Promise.all([me(), formOptions()]), { member } = now, { photo, ...rest } = patch;
+  await needTerms();
   const values = cleanPatch(rest, SELF_EDITABLE);
   checkLists(options, values);
   linkNames(options, values);
@@ -61,7 +68,7 @@ export async function updateVisibility(wanted) {
   return me();
 }
 
-export const requestDeletion = (reason) => rpc('request_deletion', { p_reason: String(reason || '').trim().slice(0, 500) });
+export const requestDeletion = (reason, photos = false) => rpc('request_deletion', { p_reason: String(reason || '').trim().slice(0, 500), p_photos: photos === true });
 export const cancelDeletion = () => rpc('cancel_deletion');
 export async function deactivateMe() {
   await rpc('deactivate_me');

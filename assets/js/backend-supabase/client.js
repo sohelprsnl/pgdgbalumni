@@ -2,7 +2,7 @@
  * The connection to Supabase: login session, database functions and files.
  * Only plain fetch, so the site loads no outside library.
  */
-import { PROJECT_URL, PUBLISHABLE_KEY } from './connection.js';
+import { PROJECT_URL, PUBLISHABLE_KEY, REVIEW } from './connection.js';
 import { guarded, robotCheck } from './captcha.js';
 
 // GitHub Pages cannot forbid other sites to show this one inside a frame and catch clicks, so the app does not start there.
@@ -18,6 +18,18 @@ export class AppError extends Error {
 }
 export const CHECK_FIELDS = 'Please check the highlighted fields.';
 export const stopOn = (errors) => { if (Object.keys(errors).length) throw new AppError(CHECK_FIELDS, 'invalid', errors); };
+
+/* ---------- which project ---------- */
+
+const MEMBERS = { url: PROJECT_URL, key: PUBLISHABLE_KEY };
+/** The project that made this access token. A token never goes to the other one. */
+function projectOf(token) {
+  if (!REVIEW || !token) return MEMBERS;
+  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iss.startsWith(`${REVIEW.url}/`) ? REVIEW : MEMBERS; } catch { return MEMBERS; }
+}
+const projectFor = (body, token) => (REVIEW && !token && String(body?.email || '').toLowerCase() === REVIEW.email ? REVIEW : projectOf(token));
+/** Google has to be able to use this login again and again, so it cannot be changed. */
+const REVIEW_CALLS = /^(token\?|logout)/;
 
 /* ---------- session ---------- */
 
@@ -45,7 +57,7 @@ async function accessToken(rejected = '') {
     if (usable(s)) return s.access_token;
     let r;
     try {
-      r = await auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+      r = await auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token }, { project: projectOf(s.access_token) });
     } catch (e) {
       if (['offline', 'server', 'rate_limited'].includes(e.code)) throw e;
       throw ended();
@@ -57,13 +69,13 @@ async function accessToken(rejected = '') {
 
 /* ---------- requests ---------- */
 
-async function send(path, { method = 'POST', body, token = '', headers = {} } = {}) {
+async function send(path, { method = 'POST', body, token = '', headers = {}, project = projectOf(token) } = {}) {
   const file = body instanceof Blob;
   let res;
   try {
-    res = await fetch(`${PROJECT_URL}${path}`, {
+    res = await fetch(`${project.url}${path}`, {
       method, cache: 'no-store',
-      headers: { apikey: PUBLISHABLE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(file ? { 'Content-Type': body.type } : body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      headers: { apikey: project.key, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(file ? { 'Content-Type': body.type } : body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: file || body === undefined ? body : JSON.stringify(body),
     });
   } catch {
@@ -99,9 +111,10 @@ const AUTH = {
 };
 
 /** Login service. `token` is the access token for calls about one's own account. */
-export async function auth(path, body, { token, method } = {}) {
-  const checked = guarded(path) ? { ...body, gotrue_meta_security: { captcha_token: await robotCheck() } } : body;
-  const r = await send(`/auth/v1/${path}`, { method, body: checked, token });
+export async function auth(path, body, { token, method, project = projectFor(body, token) } = {}) {
+  if (project === REVIEW && !REVIEW_CALLS.test(path)) throw new AppError('This is the login for app reviewers. Its email and password stay as they are. Use them on the login page.');
+  const checked = project !== REVIEW && guarded(path) ? { ...body, gotrue_meta_security: { captcha_token: await robotCheck() } } : body;
+  const r = await send(`/auth/v1/${path}`, { method, body: checked, token, project });
   if (r.ok) return r.data;
   const known = AUTH[r.data?.error_code || r.data?.code];
   if (known) throw new AppError(...known);
@@ -123,6 +136,7 @@ function databaseError(r) {
   if (!OWN.includes(code) || TECHNICAL.test(message)) return failed(r);
   const text = /[.!?]$/.test(message) ? message : `${message}.`;
   if (/^(Your session has ended|Not signed in)/.test(message)) return ended();
+  if (/^Please accept the Terms/.test(message)) return new AppError(text, 'terms');
   if (hint && /^[a-zA-Z.0-9]+$/.test(hint)) return new AppError(CHECK_FIELDS, code === '23505' ? 'duplicate' : 'invalid', { [hint]: text.slice(0, -1) });
   return new AppError(text, { P0002: 'not_found', 23505: 'duplicate', 42501: 'forbidden', 54000: 'rate_limited' }[code] || 'invalid');
 }
@@ -192,7 +206,7 @@ export async function signedLinks(bucket, paths, { seconds = LINK_SECONDS } = {}
     if (!r.ok) { console.error('No picture links', r.status); return; } // the page still works without pictures
     for (const { path, signedURL } of r.data) {
       if (!signedURL) continue;
-      const url = signedURL.startsWith('/') ? `${PROJECT_URL}/storage/v1${signedURL}` : signedURL;
+      const url = signedURL.startsWith('/') ? `${projectOf(session.get()?.access_token).url}/storage/v1${signedURL}` : signedURL;
       found.set(path, url);
       if (keep) known[`${bucket}/${path}`] = { url, until: now + KEEP_SECONDS };
     }
@@ -226,4 +240,11 @@ export async function shrink(blob, width) {
 export function toBlob(dataUrl) {
   const [head, data] = dataUrl.split(','), bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   return new Blob([bytes], { type: /^data:([^;]+)/.exec(head)[1] });
+}
+
+/** Tells the reviewer what this is, on every page after the login. */
+if (REVIEW && projectOf(session.get()?.access_token) === REVIEW) {
+  const note = Object.assign(document.createElement('p'), { textContent: 'App review login. All members shown here are invented.' });
+  Object.assign(note.style, { margin: '0', padding: '6px 12px', textAlign: 'center', fontSize: '14px', background: '#142D50', color: '#fff' });
+  document.body.prepend(note);
 }

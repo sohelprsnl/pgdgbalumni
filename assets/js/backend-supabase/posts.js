@@ -1,7 +1,7 @@
 /** Events and news, straight from the table "posts". Its row rules let only the permission "posts" write. */
 import { clean, parseDate, safeUrl } from '../core/format.js';
 import { AppError, stopOn, table } from './client.js';
-import { may } from './members.js';
+import { may, needTerms } from './members.js';
 
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const order = (a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`) || a.title.localeCompare(b.title, 'en');
@@ -35,6 +35,7 @@ const gone = () => new AppError('This entry no longer exists.', 'not_found');
 
 /** Adds an entry (id = null) or changes one. The kind stays as it was. */
 export async function savePost(id, form) {
+  await needTerms();
   const values = check(form);
   if (!id) { await table('posts', { method: 'POST', body: { kind: form.kind, ...values } }); return; }
   if (!(await table(`posts?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: values })).length) throw gone();

@@ -5,7 +5,7 @@
  * A "ticket" is a step that waits for a code. It lives in this page only, together with a session
  * that is not saved until the step is finished.
  */
-import { STATUS } from '../config.js';
+import { STATUS, TERMS } from '../config.js';
 import { BATCH_HELP, checkField, clean, findBatch, isEmail, normEmail, passwordProblem, studentKey } from '../core/format.js';
 import { AppError, auth, rpc, session, stopOn, toBlob, toSession, upload } from './client.js';
 
@@ -84,8 +84,8 @@ export async function verifyEmail(ticket, code) {
 }
 
 export async function resendCode(ticket) {
-  const t = step(ticket, 'signup', 'known', 'email_change', 'claim', 'reset');
-  if (['claim', 'known'].includes(t.purpose)) await auth('otp', { email: t.email, create_user: true });
+  const t = step(ticket, 'signup', 'known', 'email_change', 'claim', 'deletion', 'reset');
+  if (['claim', 'known', 'deletion'].includes(t.purpose)) await auth('otp', { email: t.email, create_user: true });
   else if (t.purpose === 'reset') await auth('recover', { email: t.email });
   else await auth('resend', { type: t.purpose, email: t.email });
   return { ticket };
@@ -117,7 +117,7 @@ export async function register(form) {
   stopOn(errors);
 
   // Kept with the login until the email is verified, so the person can also finish on another day or device.
-  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: batch.number, program: form.program || '', studentId: student.value || '' };
+  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: batch.number, program: form.program || '', studentId: student.value || '', terms: TERMS.version };
   const user = await auth('signup', { email: values.email, password: form.password, data: { registration } });
   // The email has a login already, for example from a claim that found no profile. A code shows that it is the same person.
   // Then a login without a profile goes on with this registration, and someone with a profile is simply logged in.
@@ -137,6 +137,8 @@ async function finishRegistration(s, form) {
     if (e.code !== 'duplicate') throw e;
     await rpc('claim_profile', {}, { token }); // the verified email belongs to a record that is waiting: it is the same person
   }
+  // The tick in the form counts for the terms of that day. When they have changed since, the next page asks again.
+  if (form.terms) await rpc('accept_terms', { p_version: form.terms }, { token }).catch(() => {});
   await updateUser(token, { data: { registration: null } }).catch(() => {});
 }
 
@@ -193,13 +195,47 @@ export async function completeClaim(ticket, { email, password, confirm }) {
   return wanted === t.email ? { next: 'home' } : { next: 'verify_email', email: wanted, ticket: open({ purpose: 'email_change', email: wanted }) };
 }
 
-export async function requestClaimHelp({ name, batchNumber, contact, message }) {
+async function askHelp(call, { name, batchNumber, contact, message }) {
   const errors = {}, email = normEmail(contact);
   if (clean(name).length < 2) errors.name = 'Enter your full name';
   if (!isEmail(email)) errors.contact = 'Enter an email address where we can reach you';
   stopOn(errors);
-  await rpc('ask_claim_help', { p_name: clean(name), p_batch: String(batchNumber || ''), p_contact: email, p_message: clean(message) }, { token: null });
+  await rpc(call, { p_name: clean(name), p_batch: String(batchNumber || ''), p_contact: email, p_message: clean(message) }, { token: null });
 }
+
+export const requestClaimHelp = (form) => askHelp('ask_claim_help', form);
+
+/* ---------- deletion without a login ---------- */
+
+/** The answer is the same for every address, so nobody can find out who is in the records. */
+export async function startDeletion(input) {
+  const email = normEmail(input);
+  if (!isEmail(email)) stopOn({ email: 'Enter a valid email address' });
+  await auth('otp', { email, create_user: true });
+  return { ticket: open({ purpose: 'deletion', email }), to: email };
+}
+
+/** Sends the request for the login of this address, or for the one unclaimed record with it. Nobody is logged in afterwards. */
+export async function finishDeletion(ticket, code, { reason = '', photos = false } = {}) {
+  const t = step(ticket, 'deletion');
+  t.answer ||= await verify('email', t.email, code);
+  const token = t.answer.access_token;
+  let found;
+  try {
+    ({ found } = await rpc('finish_deletion', { p_reason: clean(reason).slice(0, 500), p_photos: photos === true }, { token }));
+  } catch (e) {
+    if (['offline', 'server', 'rate_limited'].includes(e.code)) throw e; // the same code can be sent again
+    await signOut(token);
+    tickets.delete(ticket);
+    throw e;
+  }
+  await signOut(token);
+  tickets.delete(ticket);
+  if (!found) throw new AppError('Your code is correct, but no single record uses this email. Choose "Ask without one" below, and an administrator will help.', 'not_found');
+}
+
+/** For someone who cannot open the mailbox. An administrator finds out who it is. */
+export const requestDeletionHelp = (form) => askHelp('ask_deletion_help', form);
 
 /* ---------- passwords ---------- */
 
