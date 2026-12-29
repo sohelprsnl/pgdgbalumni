@@ -173,6 +173,7 @@ a.card:not(.stat):hover { border-color: var(--blue); }
 .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 4px; aspect-ratio: 35 / 45; object-fit: cover; font-weight: 700; } /* passport shape, 35 x 45 mm */
 .avatar-sm { width: 32px; font-size: 0.875rem; }
 .avatar-lg { width: 58px; }
+.member-card .avatar { align-self: flex-start; } /* keeps the passport shape on a tall card */
 .avatar-xl { width: 112px; font-size: 1.875rem; }
 .tone-0 { background: #dbe7fd; color: #1b3f8f; }
 .tone-1 { background: #dfe5ee; color: var(--navy); }
@@ -335,6 +336,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .request .grow { flex-basis: 240px; display: grid; gap: 4px; justify-items: start; }
 .dup { display: grid; gap: 14px; }
 .dup-side { padding: 14px; border-radius: var(--radius-sm); background: var(--grey); }
+.past-actions { margin: 12px 0 6px; }
 .mini { display: grid; gap: 3px; margin: 10px 0; font-size: 0.875rem; }
 .mini div { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
 .mini dt { color: var(--muted); }
