@@ -141,7 +141,7 @@ export async function membersTab(el, params, me) {
   on(el, 'click', '[data-status]', async (e, b) => {
     const off = b.dataset.status === 'deactivated';
     if (off && !(await confirmBox({ title: 'Deactivate this member?', text: 'They can no longer log in or be found, and they lose any admin role. You can reactivate them later.', action: 'Deactivate', danger: true }))) return;
-    run(b, async () => { const now = await api.admin.setStatus(b.dataset.id, b.dataset.status); toast(off ? 'Member deactivated.' : now === 'pending_approval' ? 'Registration opened again. The person logs in and sends a new ID card photo.' : 'Member is active again.'); await update(); });
+    run(b, async () => { const now = await api.admin.setStatus(b.dataset.id, b.dataset.status); toast(off ? 'Member deactivated.' : now === 'pending_approval' ? 'Registration opened again. You find it under Requests. Without an ID card photo there, the person logs in and sends a new one.' : 'Member is active again.'); await update(); });
   });
   on(el, 'click', '[data-delete]', async (e, b) => {
     if (!(await confirmBox({ title: `Delete ${b.dataset.name}?`, text: 'This removes the profile and login permanently. To keep the record, deactivate it instead.', action: 'Delete permanently', danger: true }))) return;
