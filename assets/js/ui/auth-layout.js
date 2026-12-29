@@ -16,7 +16,7 @@ export function mountAuth(title) {
       <a class="brand" href="index.html">${brand()}</a>
       <div><p class="auth-tagline">${APP.name}</p><p>${APP.tagline}</p><p>For graduates of the ${APP.program} at the ${APP.institution}.</p></div>
     </section>
-    <main class="auth-main" id="main"><div class="auth-box" id="auth-box"></div><p class="legal-links small">${legalLinks()}</p></main>
+    <main class="auth-main" id="main"><div class="auth-box" id="auth-box"></div><p class="legal-links small">${legalLinks()}</p><p class="muted small">${APP.independent}</p></main>
   </div>`);
   return $('#auth-box');
 }

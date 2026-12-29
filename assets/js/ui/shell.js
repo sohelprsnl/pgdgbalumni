@@ -1,8 +1,8 @@
 /** Page frame for signed-in pages: side navigation, top search, mobile tab bar and access checks. */
-import { APP } from '../config.js';
+import { APP, MAKERS } from '../config.js';
 import { api } from '../api.js';
 import { $, $$, html, on, render } from '../core/html.js';
-import { avatar, onSubmit, toast } from './components.js';
+import { avatar, load, noAnswer, onSubmit, toast } from './components.js';
 import { idCardField, mountIdCard } from './id-card.js';
 import { icon } from './icons.js';
 import { registerPwa } from './pwa.js';
@@ -42,18 +42,17 @@ export const brand = () => html`<img src="assets/icons/icon.svg" alt="" width="3
  */
 export async function mountShell({ active, title, needsAdmin = false, allowPending = false, allowVisitor = false }) {
   registerPwa();
-  let me;
-  try {
-    me = await api.members.me();
-  } catch {
-    if (allowVisitor) return publicFrame(title);
+  document.title = `${title} | ${APP.name}`;
+  // Without an answer nobody knows whether the login is still good, so only a clear "no" leads to the login page.
+  const me = await load($('#app'), () => api.members.me().catch((e) => { if (noAnswer(e) && !allowVisitor) throw e; return null; }));
+  if (!me) {
+    if (allowVisitor) return publicFrame();
     const here = location.pathname.split('/').pop() + location.search + location.hash;
     location.replace(`login.html?next=${encodeURIComponent(here)}`);
     return null;
   }
   if (needsAdmin && !me.isAdmin) { location.replace('dashboard.html'); return null; }
 
-  document.title = `${title} | ${APP.name}`;
   const items = NAV.filter((n) => !n.admin || me.isAdmin);
   const link = (n) => html`<a href="${n.href}" class="nav-link" ${n.key === active ? html`aria-current="page"` : ''}>${icon(n.icon)}<span>${n.label}</span></a>`;
 
@@ -107,13 +106,14 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
   return { me, main };
 }
 
-function publicFrame(title) {
-  document.title = `${title} | ${APP.name}`;
+const credit = () => html`<p class="credit muted small">Made by ${MAKERS.map((m, i) => html`${i ? ' and ' : ''}<span class="maker">${m.name} (<a href="https://${m.site}" target="_blank" rel="noopener">${m.site}</a>)</span>`)}, PGD-GB Batch 11</p>`;
+
+function publicFrame() {
   render($('#app'), html`<a class="skip" href="#main">Skip to content</a>
     <header class="public-bar"><a class="brand" href="index.html">${brand()}</a><a class="btn" href="login.html">Log in</a></header>
     ${APP.demo ? html`<p class="demo-strip">Test version. The people in it are invented, and everything stays in this browser.</p>` : ''}
     <div class="page public"><main id="main" tabindex="-1"></main></div>
-    <footer class="public-foot"><p>${APP.name}<br><span class="muted small">For graduates of PGD-GB, IBA, University of Dhaka</span></p><p class="legal-links"><a href="login.html">Log in</a> ${legalLinks()}</p></footer>`);
+    <footer class="public-foot"><p>${APP.name}<br><span class="muted small">${APP.independent}</span></p><p class="legal-links"><a href="login.html">Log in</a> ${legalLinks()}</p>${credit()}</footer>`);
   return { me: null, main: $('#main') };
 }
 

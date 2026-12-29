@@ -162,6 +162,34 @@ export async function run(button, fn, form = null) {
   }
 }
 
+/** The server did not answer, which says nothing about the login or about what was asked for. */
+export const noAnswer = (e) => ['offline', 'server', 'rate_limited'].includes(e.code);
+
+/** Says in `box` that something could not be loaded. Resolves when the person presses "Try again". */
+export function loadFailed(box, e) {
+  if (e.code === 'unauthenticated') { location.href = 'login.html'; return new Promise(() => {}); }
+  if (!e.code) console.error(e);
+  const again = !!$('[data-retry]', box);
+  render(box, html`<div class="load-failed" role="alert">${empty('This could not be loaded', e.code ? e.message : 'Something went wrong. Check your internet and try again.', html`<button class="btn btn-primary" data-retry>Try again</button>`, !$$('h1').some((h) => !box.contains(h)))}</div>`);
+  const b = $('[data-retry]', box);
+  if (again) b.focus();
+  return new Promise((resolve) => { b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Loading…'; resolve(); }); });
+}
+
+/** Loads what a page cannot do without. It waits until this works, so the page then carries on where it stopped. */
+export async function load(box, fn) {
+  for (;;) {
+    try { return await fn(); } catch (e) { await loadFailed(box, e); }
+  }
+}
+
+/** A click whose error nobody handles would otherwise do nothing at all. Errors of the browser itself have no text code. */
+window.addEventListener('unhandledrejection', (e) => {
+  if (typeof e.reason?.code !== 'string') return;
+  e.preventDefault();
+  run(null, () => { throw e.reason; });
+});
+
 export const onSubmit = (form, fn) => form.addEventListener('submit', (e) => {
   e.preventDefault();
   run(e.submitter, () => fn(Object.fromEntries(new FormData(form)), form), form);
