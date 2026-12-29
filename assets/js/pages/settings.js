@@ -79,7 +79,7 @@ if (shell) {
 
   onSubmit($('#password-form'), async (v, form) => { await api.auth.changePassword(v); form.reset(); toast('Password changed.'); });
 
-  const leave = () => render($('#leave'), html`${me.isOwner ? html`<p>You are the owner of this network. Your account always stays a Main Admin, so it cannot be deactivated or deleted.</p>` : me.deletionRequested
+  const leave = () => render($('#leave'), html`${me.isOwner ? html`<p>You are the owner of this network. Your account always stays a Main Admin, so it cannot be deactivated or deleted.</p>` : me.isProtected ? html`<p>Your account is protected. It always stays a Main Admin, so it cannot be deactivated or deleted.</p>` : me.deletionRequested
     ? html`<p>Your deletion request is waiting for an administrator.</p><button class="btn" data-leave="cancel">Withdraw request</button>`
     : html`<p>Deactivate to hide your profile and stop logging in. An administrator can bring it back. Deletion removes your record for good. <a href="delete-account.html">What is deleted?</a></p>
       <div class="actions"><button class="btn" data-leave="deactivate">Deactivate account</button><button class="btn btn-danger" data-leave="delete">Request deletion</button></div>`}`);
