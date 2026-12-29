@@ -136,10 +136,19 @@ export async function resolveRequest(id, approve, { memberId, cardChecked, batch
   await removeListed(await rpc('admin_resolve_request', { p_request: id, p_approve: approve, p_member: memberId || null, p_card_checked: cardChecked === true, p_batch: batchNumber ? String(batchNumber) : null, p_join: joinId || null }));
 }
 
-/** Requests that were not accepted, 25 on a page: { total, page, pages, items }. */
-export const listCancelled = (page = 1) => rpc('admin_cancelled', { p_page: page });
-/** Removes one entry of that list for good. A declined registration has a record, which is deleted under Members instead. */
-export const removeCancelled = (id) => rpc('admin_remove_cancelled', { p_request: id });
+/**
+ * Requests that were not accepted, 25 on a page: { total, page, pages, photosLate, items }. The photo of a cancelled registration is kept
+ * until `photoUntil`, and a timer in the database deletes it then. Opening this list deletes the old ones too, in case the timer stopped.
+ */
+export const listCancelled = async (page = 1) => { clearCards(); return rpc('admin_cancelled', { p_page: page }); };
+/** Takes a cancel back: the same request is open again. Without the photo the person is asked for a new one. */
+export const reopenRequest = (id) => rpc('admin_reopen_request', { p_request: id });
+/** Takes a cancel back and approves, in one step or not at all. The same choices as resolveRequest(). */
+export async function reconfirmRequest(id, { memberId, cardChecked, batchNumber, joinId } = {}) {
+  await removeListed(await rpc('admin_reconfirm_request', { p_request: id, p_member: memberId || null, p_card_checked: cardChecked === true, p_batch: batchNumber ? String(batchNumber) : null, p_join: joinId || null }));
+}
+/** Removes one entry of that list for good. For a registration that was never approved, the record, the login and the photo go too. Never a member. */
+export async function removeCancelled(id) { await removeListed(await rpc('admin_remove_cancelled', { p_request: id })); }
 /** Are the emails to administrators on, and did the last ones leave? { on, today, daily, failed, lastAt } */
 export const noticeState = () => rpc('admin_notice_state');
 
