@@ -10,7 +10,7 @@ export const APP = Object.freeze({
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
   /** On the home page and in every footer. privacy.html, terms.html and delete-account.html have the same words. */
   independent: 'An independent site by graduates. Not an official site of IBA or the University of Dhaka.',
-  version: '1.11.3',
+  version: '1.12.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -95,8 +95,8 @@ export const PRIVATE_FIELDS = Object.freeze(['dob', 'birthday', 'birthYear', 'ag
 export const ROLE_GUIDE = Object.freeze({
   super_admin: {
     job: 'Has full access and gives the other roles.',
-    does: ['Adds administrators, and changes or removes their roles', 'Decides deletion requests and deletes records', 'Exports members to Excel and imports records', 'Changes the settings and reads the audit log', 'Can also do everything a Moderator does'],
-    note: 'Have at least two Main Admins, so the site does not depend on one person.',
+    does: ['Adds administrators, and changes or removes Moderators and Admin Members', 'Decides deletion requests and deletes records', 'Exports members to Excel and imports records', 'Changes the settings and reads the audit log', 'Can also do everything a Moderator does'],
+    note: 'Only the owner and a protected Main Admin can remove another Main Admin. Have at least two Main Admins, so the site does not depend on one person.',
   },
   moderator: {
     job: 'Edits member records, photos, events and news.',
@@ -105,7 +105,7 @@ export const ROLE_GUIDE = Object.freeze({
   },
   admin_member: {
     job: 'Checks new registrations.',
-    does: ['Checks the ID card of each new registration', 'Approves, declines, or asks for a clearer photo', 'Looks up members and sends them a message'],
+    does: ['Checks the ID card of each new registration', 'Approves or cancels it, or asks for a clearer photo', 'Looks up members and sends them a message'],
     note: 'Cannot edit or export. Private details such as birth date, results and address stay hidden.',
   },
 });

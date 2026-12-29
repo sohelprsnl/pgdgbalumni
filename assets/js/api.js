@@ -26,6 +26,7 @@ export const api = {
   admin: {
     stats: admin.stats, listMembers: admin.listMembers, getMember: admin.getMember, saveMember: admin.saveMember, setStatus: admin.setStatus, setWhatsApp: admin.setWhatsApp,
     deleteMember: admin.deleteMember, exportMembers: admin.exportMembers, memberCv: admin.memberCv, recordCv: admin.recordCv, filterLabels: admin.FILTER_LABEL, listRequests: admin.listRequests, reviewRegistration: admin.reviewRegistration, askNewCard: admin.askNewCard, resolveRequest: admin.resolveRequest,
+    listCancelled: admin.listCancelled, removeCancelled: admin.removeCancelled, noticeState: admin.noticeState,
     guessMapping, previewImport: admin.previewImport, commitImport: admin.commitImport,
     duplicates: admin.duplicates, mergeMembers: admin.mergeMembers, dismissDuplicate: admin.dismissDuplicate,
     listBatches: admin.listBatches, saveBatch: admin.saveBatch, deleteBatch: admin.deleteBatch,
