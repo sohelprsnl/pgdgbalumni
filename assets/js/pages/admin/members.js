@@ -82,6 +82,8 @@ async function viewMember(id, mayEdit) {
 
 export async function membersTab(el, params, me) {
   const can = (p) => me.can.includes(p), ages = can('members');
+  /** Nobody ends a protected account, and only a protected account ends another Main Admin. */
+  const mayEnd = (m) => !m.isProtected && (me.isProtected || m.id === me.member.id || m.role !== 'super_admin');
   const FILTERS = ALL_FILTERS.filter((k) => k !== 'age' || ages);
   const filters = { ...Object.fromEntries(FILTERS.map((k) => [k, params.get(k) || ''])), sort: '' };
   let page = 1;
@@ -115,12 +117,12 @@ export async function membersTab(el, params, me) {
     render($('#m-list', el), r.total ? html`<div class="card table-scroll"><table class="stack"><thead><tr><th>Member</th><th>Batch</th>${ages ? html`<th>Age</th>` : ''}<th>Contact</th><th>Status</th><th>Profile</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
       ${r.items.map((m) => html`<tr><td data-label="Member"><span class="who">${avatar(m, 'sm')}<span><strong>${m.fullName}</strong><span class="muted small block">${m.memberNo}${m.company ? `, ${m.company}` : ''}</span></span></span></td>
         <td data-label="Batch">${m.batchNumber || (m.newBatch ? html`${m.newBatch} <span class="tag tag-blue">New batch</span>` : 'None')}</td>${ages ? html`<td data-label="Age">${m.age === '' ? html`<span class="muted small">Not given</span>` : m.age}</td>` : ''}<td data-label="Contact"><span class="small">${m.email || 'No email'}<br>${m.mobile || 'No mobile'}</span>${whatsApp(m)}</td>
-        <td data-label="Status">${statusBadge(m.status)}${m.role && m.role !== 'member' ? html` <span class="tag tag-blue">${m.isOwner ? 'Owner, ' : ''}${ROLE_LABEL[m.role]}</span>` : ''}</td><td data-label="Profile">${m.percent}%</td>
+        <td data-label="Status">${statusBadge(m.status)}${m.role && m.role !== 'member' ? html` <span class="tag tag-blue">${m.isOwner ? 'Owner, ' : m.isProtected ? 'Protected, ' : ''}${ROLE_LABEL[m.role]}</span>` : ''}</td><td data-label="Profile">${m.percent}%</td>
         <td class="row-actions wrap">${m.canCompare && can('source') ? html`<button class="btn btn-sm" data-compare="${m.id}">Compare</button>` : ''}${m.canEdit ? html`<button class="btn btn-sm" data-edit="${m.id}">Edit</button>` : html`<button class="btn btn-sm" data-view="${m.id}">View</button>`} ${can('members') ? html`<button class="btn btn-sm" data-cv="${m.id}" title="Print, PDF or Word">CV</button>` : ''}
           ${m.status === 'pending_approval' ? html`<a class="btn btn-sm" href="#requests">Check ID card</a>` : ''}
-          ${m.canEdit && !m.isOwner && ['verified', 'unclaimed'].includes(m.status) ? html`<button class="btn btn-sm" data-status="deactivated" data-id="${m.id}">Deactivate</button>` : ''}
+          ${m.canEdit && mayEnd(m) && ['verified', 'unclaimed'].includes(m.status) ? html`<button class="btn btn-sm" data-status="deactivated" data-id="${m.id}">Deactivate</button>` : ''}
           ${m.canEdit && ['deactivated', 'rejected'].includes(m.status) ? html`<button class="btn btn-sm" data-status="verified" data-id="${m.id}">Reactivate</button>` : ''}
-          ${can('deleteMembers') && !m.isOwner ? html`<button class="btn btn-sm btn-danger-text" data-delete="${m.id}" data-name="${m.fullName}">Delete</button>` : ''}</td></tr>`)}</tbody></table></div>${pager(r, 'record')}`
+          ${can('deleteMembers') && mayEnd(m) ? html`<button class="btn btn-sm btn-danger-text" data-delete="${m.id}" data-name="${m.fullName}">Delete</button>` : ''}</td></tr>`)}</tbody></table></div>${pager(r, 'record')}`
       : empty('No records match', 'Change the search or the filters.'));
   };
   const refresh = debounce(() => run(null, update), 180);

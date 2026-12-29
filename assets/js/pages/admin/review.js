@@ -4,20 +4,20 @@ import { FIELD } from '../../core/fields.js';
 import { BATCH_HELP, batchName, displayValue, fmtDate, inBatch } from '../../core/format.js';
 import { $, html, on, render } from '../../core/html.js';
 import { batchInput, sectionNote, watchBatch } from '../../ui/batch.js';
-import { confirmBox, dialog, empty, onSubmit, options, run, statusBadge, toast } from '../../ui/components.js';
+import { confirmBox, dialog, empty, onSubmit, options, pager, run, statusBadge, toast } from '../../ui/components.js';
 
 const TYPE = { registration: 'New registration', claim_help: 'Help with a claim', deletion: 'Account deletion' };
 const APPROVE = { registration: 'Check ID card', claim_help: 'Connect profile', deletion: 'Delete account' };
 
 /** delete-account.html promises this, and only a person can do it. */
-const EXCEL = 'Also remove the person from the original lists and from Excel files that were exported earlier, within 30 days of the request.';
+const EXCEL = 'Also remove the person from the original lists and from Excel files that were exported earlier, within 30 days of the request. If the administrators got an email about a request of this person, each of them must delete it from the mailbox too.';
 
 /** Asks for a clearer photo instead of declining. Resolves to true when it was sent. */
 const askAgain = (r) => dialog({
   title: `Ask ${r.name} for a new photo`,
   body: html`<form novalidate><p>The registration stays open. The person sees your message after logging in, and the current photo is deleted.</p>
     <div class="field"><label for="note">What should they change?</label><textarea id="note" name="note" rows="3" maxlength="300">The name on the card is not readable. Please take the photo in good light, with the whole card in the picture.</textarea></div>
-    <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Ask for a new photo</button></div></form>`,
+    <div class="actions"><button type="button" class="btn" data-close>Back</button><button class="btn btn-primary">Ask for a new photo</button></div></form>`,
   setup: (d, close) => onSubmit($('form', d), async (v) => { await api.admin.askNewCard(r.id, v.note); close(true); toast('The person was asked for a new photo.'); }),
 });
 
@@ -28,7 +28,7 @@ function matchList(matches, canJoin) {
   const facts = (x) => html`<dl class="mini">${[['Member ID', x.memberNo], ['Student ID', x.rollNumber], ['Batch', x.batchNumber], ['Mobile', x.mobile], ['Email', x.email], ['Company', x.company]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'None'}</dd></div>`)}</dl>`;
   return html`<fieldset class="matches"><legend>Is this person already in the records?</legend>
     <p class="muted small">Compare the details with the ID card. ${free && canJoin ? 'If you choose a record, its details and member ID go to the new login, and the double record is removed. This cannot be undone.' : ''}${free && !canJoin ? 'Only a Moderator or Main Admin can join records. If one of these is the same person, leave the request to them.' : ''}</p>
-    ${matches.map((x) => { const head = html`<strong>${x.fullName}</strong> ${statusBadge(x.status)} ${x.reasons.map((t) => html`<span class="tag tag-blue">${t}</span> `)}`; return html`<div class="match">${x.free && canJoin ? html`<label class="check"><input type="radio" name="same" value="${x.id}"><span>${head}</span></label>` : html`<p>${head}</p>`}${facts(x)}${x.free ? '' : html`<p class="small">This one cannot be joined, because it has a login or waits for approval itself. If it is the same person, decline this request. The person can use “Forgot your password?”.</p>`}</div>`; })}
+    ${matches.map((x) => { const head = html`<strong>${x.fullName}</strong> ${statusBadge(x.status)} ${x.reasons.map((t) => html`<span class="tag tag-blue">${t}</span> `)}`; return html`<div class="match">${x.free && canJoin ? html`<label class="check"><input type="radio" name="same" value="${x.id}"><span>${head}</span></label>` : html`<p>${head}</p>`}${facts(x)}${x.free ? '' : html`<p class="small">This one cannot be joined, because it has a login or waits for approval itself. If it is the same person, cancel this request. The person can use “Forgot your password?”.</p>`}</div>`; })}
     ${free && canJoin ? html`<label class="check"><input type="radio" name="same" value="new"><span>None of these. This is a new member.</span></label>` : ''}</fieldset>`;
 }
 
@@ -40,9 +40,9 @@ async function checkCard(r) {
     title: `Check the ID card of ${member.fullName}`, wide: true,
     body: html`<form novalidate><div class="card-check"><img src="${image}" alt="ID card photo sent by ${member.fullName}"><div><h3>Entered at registration</h3><dl class="facts">${rows.map((f) => html`<div><dt>${f === 'rollNumber' ? 'Student ID' : FIELD[f].label}</dt><dd>${displayValue(f, member[f])}</dd></div>`)}</dl>${batchInput(batches, member.batchNumber)}<div class="hint batch-note" data-batch-note aria-live="polite"></div><p class="muted small">Photo sent on ${fmtDate(at)}</p></div></div>
       ${matchList(matches, canJoin)}
-      <label class="check"><input type="checkbox" name="checked" value="1"><span>I checked the photo. The name and details match, and this person studied PGD-GB.</span></label>
-      <p class="muted small">The photo is deleted when you approve or decline.</p>
-      <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn" data-ask>Ask for a new photo</button><button class="btn btn-primary">Approve member</button></div></form>`,
+      <p>Approve only if the card shows this person, the name and details match, and it is a PGD-GB card.</p>
+      <p class="muted small">The photo is deleted when you approve or cancel the request.</p>
+      <div class="actions"><button type="button" class="btn" data-close>Back</button><button type="button" class="btn" data-ask>Ask for a new photo</button><button class="btn btn-primary">I checked the photo, approve</button></div></form>`,
     setup: (d, close) => {
       $('[data-ask]', d).addEventListener('click', () => close('ask'));
       let batch = null;
@@ -54,29 +54,48 @@ async function checkCard(r) {
       onSubmit($('form', d), (v) => {
         if (!batch) toast(`${BATCH_HELP}.`, 'error');
         else if (canJoin && matches.some((x) => x.free) && !v.same) toast('Choose the record of this person, or “None of these”.', 'error');
-        else if (!v.checked) toast('Confirm that you checked the photo.', 'error');
         else close({ batchNumber: batch.number, joinId: v.same === 'new' ? '' : v.same || '' });
       });
     },
   });
 }
 
-export async function requestsTab(el) {
-  let data;
+/** One line about the emails for new requests. */
+function noticeLine(s) {
+  if (!s) return '';
+  const failed = s.failed ? html` <strong>${s.failed === 1 ? '1 email' : `${s.failed} emails`} could not be sent in the last 7 days.</strong>` : '';
+  return html`<p class="muted small">${s.on ? 'Emails to administrators are on. Each new registration and claim request is also sent by email.' : 'Emails to administrators are off. New requests appear only here.'}${failed}</p>`;
+}
+
+/** `params` comes from the buttons in the email to administrators: request=<id>&do=confirm or do=cancel. They only open the request. The decision is always a press on this page. */
+export async function requestsTab(el, params, me) {
+  let data, page = 1;
+  const facts = (x) => [['Batch', x.batchNumber && batchName(x.batchNumber)], ['Student ID', x.studentId], ['Email', x.contact], ['Mobile', x.mobile], ['Message', x.message], ['Asked on', fmtDate(x.createdAt)], ['Cancelled on', x.closedAt && `${fmtDate(x.closedAt)}${x.closedBy ? ` by ${x.closedBy}` : ''}`]].filter(([, v]) => v);
+  const past = (x) => html`<li><strong>${x.name}</strong> <span class="tag tag-blue">${TYPE[x.type]}</span>${x.type === 'registration' && x.memberStatus === 'verified' ? html` <span class="tag">Is a member now</span>` : ''}<dl class="mini">${facts(x).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+    ${x.memberStatus === 'rejected' && me.can.includes('members') ? html`<p class="small">To check this person again${me.can.includes('deleteMembers') ? ', or to delete everything about them' : ''}, open the record under <a href="#members?status=rejected">Members</a>.</p>` : ''}${x.canRemove ? html`<p><button class="btn btn-sm" data-forget="${x.id}">Remove from this list</button></p>` : ''}</li>`;
+  const drawCancelled = async () => {
+    const r = await api.admin.listCancelled(page);
+    page = r.page;
+    render($('#cancelled', el), html`<h2>Cancelled requests <span class="tag">${r.total}</span></h2>${r.total ? html`<div class="card"><ul class="list">${r.items.map(past)}</ul></div>${pager(r, 'request')}` : html`<p class="muted">Nobody. When you cancel a request, it stays here, so you can see who asked.</p>`}`);
+  };
   const draw = async () => {
-    data = await api.admin.listRequests();
+    const [requests, notice] = await Promise.all([api.admin.listRequests(), api.admin.noticeState().catch(() => null)]); // the page works without that line
+    data = requests;
+    const handled = data.closed.filter((r) => r.status === 'approved');
     const card = (r) => html`<li class="card request"><div class="grow"><span class="tag tag-blue">${TYPE[r.type]}</span><h2>${r.name}</h2>
       <p class="muted small">${r.newBatch ? html`<span class="tag tag-blue">New batch</span> ` : ''}${r.matches ? html`<span class="tag tag-blue">Possible existing record</span> ` : ''}${r.batchNumber ? `${batchName(r.batchNumber)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'deletion' && !r.memberId ? html`<p class="small">Sent without a login. Confirm the identity first, then choose the record.</p>` : ''}${r.photos ? html`<p class="small">Also delete the photos this member sent (${r.photoCount} in the gallery).</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
-      <div class="actions"><button class="btn" data-decline="${r.id}">Decline</button><button class="btn ${r.type === 'deletion' ? 'btn-danger' : 'btn-primary'}" data-approve="${r.id}" ${r.type === 'registration' && !r.hasCard ? html`disabled` : ''}>${APPROVE[r.type]}</button></div></li>`;
-    render(el, html`${data.open.length ? html`<ul class="plain">${data.open.map(card)}</ul>` : empty('No open requests', 'New registrations, claim requests and deletion requests appear here.')}
-      ${data.closed.length ? html`<h2>Handled</h2><div class="card"><ul class="list">${data.closed.map((r) => html`<li class="split"><span>${r.name}<span class="muted small block">${TYPE[r.type]}</span></span><span class="muted small">${r.status}, ${fmtDate(r.closedAt)}</span></li>`)}</ul></div>` : ''}`);
+      <div class="actions"><button class="btn" data-decline="${r.id}">Cancel request</button><button class="btn ${r.type === 'deletion' ? 'btn-danger' : 'btn-primary'}" data-approve="${r.id}" ${r.type === 'registration' && !r.hasCard ? html`disabled` : ''}>${APPROVE[r.type]}</button></div></li>`;
+    render(el, html`<div id="from-email" role="status"></div>${noticeLine(notice)}${data.open.length ? html`<ul class="plain">${data.open.map(card)}</ul>` : empty('No open requests', 'New registrations, claim requests and deletion requests appear here.')}
+      <section id="cancelled"></section>
+      ${handled.length ? html`<h2>Handled</h2><div class="card"><ul class="list">${handled.map((r) => html`<li class="split"><span>${r.name}<span class="muted small block">${TYPE[r.type]}</span></span><span class="muted small">approved, ${fmtDate(r.closedAt)}</span></li>`)}</ul></div>` : ''}`);
+    await drawCancelled();
   };
-  const act = (b, id, yes, extra) => run(b, async () => { await api.admin.resolveRequest(id, yes, extra); toast(yes ? 'Done.' : 'Request declined.'); await draw(); });
-  on(el, 'click', '[data-decline]', async (e, b) => {
-    if (await confirmBox({ title: 'Decline this request?', text: data.open.find((x) => x.id === b.dataset.decline).type !== 'registration' ? 'Nothing changes in the records. Tell the person why, if you can reach them.' : 'A declined registration cannot log in, and its ID card photo is deleted. If you reactivate it later under Members, the person sends a new photo.', action: 'Decline' })) act(b, b.dataset.decline, false);
-  });
-  on(el, 'click', '[data-approve]', async (e, b) => {
-    const r = data.open.find((x) => x.id === b.dataset.approve);
+  const act = (b, id, yes, extra) => run(b, async () => { await api.admin.resolveRequest(id, yes, extra); toast(yes ? 'Done.' : 'Request cancelled.'); await draw(); });
+  const cancel = async (b, r) => {
+    const who = [r.batchNumber && batchName(r.batchNumber), r.contact].filter(Boolean).join(', ');
+    if (await confirmBox({ title: `Cancel the request of ${r.name}?`, text: `${TYPE[r.type]}, ${who}. ${r.type !== 'registration' ? 'Nothing changes in the records. Tell the person why, if you can reach them.' : 'The person cannot log in, and the ID card photo is deleted. If you reactivate the record later under Members, the person sends a new photo.'} The request moves to Cancelled requests.`, action: 'Cancel request', back: 'Keep it open', danger: true })) await act(b, r.id, false);
+  };
+  const approve = async (b, r) => {
     if (r.type === 'registration') {
       const answer = await run(b, () => checkCard(r));
       if (answer?.batchNumber) await act(b, r.id, true, { cardChecked: true, ...answer });
@@ -90,7 +109,7 @@ export async function requestsTab(el) {
           <div class="field"><label for="memberId">Record</label><select id="memberId" name="memberId">${options(data.everyone.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), '', 'Choose a record')}</select></div>
           <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
           <p class="small muted">The profile and login are removed permanently. ${EXCEL}</p>
-          <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-danger">Delete permanently</button></div></form>`,
+          <div class="actions"><button type="button" class="btn" data-close>Back</button><button class="btn btn-danger">Delete permanently</button></div></form>`,
         setup: (d, close) => onSubmit($('form', d), async (v) => {
           if (!v.memberId || !v.checked) toast(v.memberId ? 'Confirm that you checked the identity.' : 'Choose a record first.', 'error');
           else close(v.memberId);
@@ -99,7 +118,7 @@ export async function requestsTab(el) {
       return record ? act(b, r.id, true, { memberId: record }) : undefined;
     }
     if (r.type === 'deletion') {
-      if (await confirmBox({ title: `Delete the account of ${r.name}?`, text: `The profile and login are removed permanently. ${EXCEL}`, action: 'Delete permanently', danger: true })) act(b, r.id, true);
+      if (await confirmBox({ title: `Delete the account of ${r.name}?`, text: `The profile and login are removed permanently. ${EXCEL}`, action: 'Delete permanently', danger: true, back: 'Back' })) await act(b, r.id, true);
       return undefined;
     }
     const memberId = await dialog({
@@ -108,15 +127,30 @@ export async function requestsTab(el) {
         <div class="field"><label for="memberId">Unclaimed profile</label><select id="memberId" name="memberId">${options(data.unclaimed.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), data.unclaimed.find((m) => m.fullName === r.name)?.id, 'Choose a profile')}</select></div>
         <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
         <p class="small muted">The profile's email becomes ${r.contact}. The member then claims it with a code sent to that address.</p>
-        <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Connect profile</button></div></form>`,
+        <div class="actions"><button type="button" class="btn" data-close>Back</button><button class="btn btn-primary">Connect profile</button></div></form>`,
       setup: (d, close) => onSubmit($('form', d), async (v) => {
         if (!v.memberId || !v.checked) { toast(v.memberId ? 'Confirm that you checked the identity.' : 'Choose a profile first.', 'error'); return; }
         close(v.memberId);
       }),
     });
     return memberId ? act(b, r.id, true, { memberId }) : undefined;
+  };
+  on(el, 'click', '[data-decline]', (e, b) => cancel(b, data.open.find((x) => x.id === b.dataset.decline)));
+  on(el, 'click', '[data-approve]', (e, b) => approve(b, data.open.find((x) => x.id === b.dataset.approve)));
+  on(el, 'click', '[data-page]', (e, b) => { page = Number(b.dataset.page); run(b, drawCancelled); });
+  on(el, 'click', '[data-forget]', async (e, b) => {
+    if (await confirmBox({ title: 'Remove from this list?', text: 'The entry is deleted for good. If the administrators got an email about it, each of them must delete that email from the mailbox too.', action: 'Remove', danger: true, back: 'Back' })) run(b, async () => { await api.admin.removeCancelled(b.dataset.forget); toast('Removed.'); await drawCancelled(); });
   });
   await draw();
+
+  const wanted = params.get('request');
+  if (!wanted) return;
+  history.replaceState(null, '', '#requests'); // so a reload does not open it again
+  const r = data.open.find((x) => x.id === wanted), say = (text) => render($('#from-email', el), html`<p class="notice">${text}</p>`);
+  if (!r) say('This request has already been handled. The lists below show the open, cancelled and approved ones.');
+  else if (params.get('do') === 'cancel') cancel(null, r);
+  else if (r.type === 'registration' && !r.hasCard) say(`The ID card photo of ${r.name} has not arrived yet, so the registration cannot be approved now. The person can send it after logging in.`);
+  else if (params.get('do') === 'confirm') approve(null, r);
 }
 
 export async function duplicatesTab(el) {

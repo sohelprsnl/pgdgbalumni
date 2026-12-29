@@ -10,8 +10,8 @@ import { batchForm, isIncomplete } from './lists.js';
 
 const levelInfo = (level) => `${ROLE_GUIDE[level].does.join('. ')}.`;
 
-/** Step 1: find the person. Resolves to one item of findPeople(), or null. */
-const findPerson = () => dialog({
+/** Step 1: find the person. Resolves to one item of findPeople(), or null. `fixed` holds the Main Admins that this person cannot change. */
+const findPerson = (fixed) => dialog({
   title: 'Add administrator',
   body: html`<div class="field"><label for="r-q">Find the person</label><input id="r-q" type="search" autocomplete="off" aria-describedby="r-hint"><p class="hint" id="r-hint">Name, batch or PGD-GB ID, for example “rahman 11” or “00047”.</p></div><div id="r-found" aria-live="polite"></div>`,
   setup: (d, close) => {
@@ -20,7 +20,7 @@ const findPerson = () => dialog({
       const q = last = e.target.value, r = q.trim() ? await api.admin.findPeople(q) : null;
       if (q !== last) return; // a newer search is on its way
       items = r?.items || [];
-      render($('#r-found', d), !r ? '' : items.length ? html`<ul class="list">${items.map((u) => html`<li class="split"><span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${[u.memberNo, u.batchNumber && batchName(u.batchNumber), u.company].filter(Boolean).join(', ')}</span><span class="small block">${u.role !== ROLE.MEMBER ? `Is ${ROLE_LABEL[u.role]} now` : u.planned ? `Chosen as ${ROLE_LABEL[u.planned]}, waiting` : u.approved ? 'Has a login' : 'No approved login yet'}</span></span>${u.isOwner ? html`<span class="tag tag-blue">Owner</span>` : html`<button class="btn btn-sm btn-primary" data-person="${u.memberId}" aria-label="Choose ${u.fullName}">Choose</button>`}</li>`)}</ul>${r.total > items.length ? html`<p class="muted small">${r.total - items.length} more. Type more of the name, or add the batch.</p>` : ''}`
+      render($('#r-found', d), !r ? '' : items.length ? html`<ul class="list">${items.map((u) => html`<li class="split"><span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${[u.memberNo, u.batchNumber && batchName(u.batchNumber), u.company].filter(Boolean).join(', ')}</span><span class="small block">${u.role !== ROLE.MEMBER ? `Is ${ROLE_LABEL[u.role]} now` : u.planned ? `Chosen as ${ROLE_LABEL[u.planned]}, waiting` : u.approved ? 'Has a login' : 'No approved login yet'}</span></span>${u.isOwner ? html`<span class="tag tag-blue">Owner</span>` : fixed.has(u.memberId) ? '' : html`<button class="btn btn-sm btn-primary" data-person="${u.memberId}" aria-label="Choose ${u.fullName}">Choose</button>`}</li>`)}</ul>${r.total > items.length ? html`<p class="muted small">${r.total - items.length} more. Type more of the name, or add the batch.</p>` : ''}`
         : html`<p class="muted">Nobody found. Check the spelling, or add the person under <a href="#members" data-close>Members</a> first.</p>`);
     }), 200));
     on(d, 'click', '[data-person]', (e, b) => close(items.find((x) => x.memberId === b.dataset.person)));
@@ -37,13 +37,17 @@ const chooseRole = (name, current, waits) => dialog({
   setup: (d, close) => onSubmit($('form', d), async ({ role }) => { if (role) close(role); else toast('Choose a role first.', 'error'); }),
 });
 
-const sureMain = (name) => confirmBox({ title: `Make ${name} a Main Admin?`, text: 'A Main Admin can do everything: add and remove other administrators, delete records and export all members. Only the owner is protected. Nobody can remove the owner.', action: 'Make Main Admin' });
+const sureMain = (name) => confirmBox({ title: `Make ${name} a Main Admin?`, text: 'A Main Admin can add administrators, delete records and export all members. Only the owner and a protected Main Admin can take the role back.', action: 'Make Main Admin' });
 
-export async function rolesTab(el) {
+export async function rolesTab(el, params, me) {
   let users, planned;
-  render(el, html`<section class="card"><h2>Administrators</h2><p class="muted">Only a Main Admin can add, change or remove them. Every change is in the audit log.</p><p><button class="btn btn-primary" data-add>${icon('plus')} Add administrator</button></p></section>
+  render(el, html`<section class="card"><h2>Administrators</h2><p class="muted">Every Main Admin can add administrators, and change or remove Moderators and Admin Members. Only the owner and a protected Main Admin can remove another Main Admin. Every change is in the audit log.</p><p><button class="btn btn-primary" data-add>${icon('plus')} Add administrator</button></p></section>
     <div id="r-list"></div>`);
-  const about = (u) => html`<span><strong>${u.fullName}</strong>${u.isOwner ? html` <span class="tag tag-blue">Owner</span>` : ''}${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${u.memberNo}, ${u.email}</span></span>`;
+  const about = (u) => html`<span><strong>${u.fullName}</strong>${u.isOwner ? html` <span class="tag tag-blue">Owner</span>` : u.isProtected ? html` <span class="tag tag-blue">Protected</span>` : ''}${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${u.memberNo}, ${u.email}</span></span>`;
+  /** Another Main Admin: only a protected account. Everybody can give up the own role. */
+  const mayChange = (u) => !u.isProtected && (u.role !== ROLE.MAIN || me.isProtected || u.isMe);
+  const buttons = (u) => (mayChange(u) ? html`<span class="actions"><button class="btn btn-sm" data-choose="${u.memberId}">Change role</button><button class="btn btn-sm btn-danger-text" data-remove="${u.memberId}">Remove role</button></span>`
+    : html`<span class="muted small">${u.isOwner ? 'Nobody can change or remove the owner' : u.isProtected ? 'Nobody can change or remove this account' : 'Only the owner and a protected Main Admin can change this'}</span>`);
   const waiting = () => html`<section class="card"><h2>Waiting <span class="tag">${planned.length}</span></h2><p class="muted small">These people have no admin rights yet. When someone has claimed the profile, make sure it really is that person, for example with a phone call, and then confirm.</p>
     <ul class="list">${planned.map((p) => html`<li class="split"><span><strong>${p.fullName}</strong> <span class="tag tag-blue">${ROLE_LABEL[p.role]}</span><span class="muted small block">${[p.memberNo, p.batchNumber && batchName(p.batchNumber), `chosen by ${p.by} on ${fmtDate(p.at)}`].filter(Boolean).join(', ')}</span><span class="small block">${p.ready ? `Has a login now: ${p.email}` : p.status === 'unclaimed' ? 'Has not claimed the profile yet' : 'Registration is not approved yet'}</span></span>
       <span class="actions">${p.ready ? html`<button class="btn btn-sm btn-primary" data-confirm="${p.memberId}">Confirm</button>` : html`<button class="btn btn-sm" data-plan="${p.memberId}">Change role</button>`}<button class="btn btn-sm btn-danger-text" data-unplan="${p.memberId}">Remove</button></span></li>`)}</ul></section>`;
@@ -51,7 +55,7 @@ export async function rolesTab(el) {
     render($('#r-list', el), html`${planned.length ? waiting() : ''}${users.filter((u) => u.role === ROLE.MAIN).length < 2 ? html`<p class="notice"><strong>There is only one Main Admin.</strong> Add a second one, so that the network does not depend on one person.</p>` : ''}${ADMIN_LEVELS.map((level) => {
       const list = users.filter((u) => u.role === level);
       return html`<section class="card"><h2>${ROLE_LABEL[level]} <span class="tag">${list.length}</span></h2><p class="muted small">${levelInfo(level)}</p>
-        ${list.length ? html`<ul class="list">${list.map((u) => html`<li class="split">${about(u)}${u.isOwner ? html`<span class="muted small">Nobody can change or remove the owner</span>` : ''}<span class="actions" ${u.isOwner ? html`hidden` : ''}><button class="btn btn-sm" data-choose="${u.memberId}">Change role</button><button class="btn btn-sm btn-danger-text" data-remove="${u.memberId}">Remove role</button></span></li>`)}</ul>` : html`<p>Nobody yet.</p>`}</section>`;
+        ${list.length ? html`<ul class="list">${list.map((u) => html`<li class="split">${about(u)}${buttons(u)}</li>`)}</ul>` : html`<p>Nobody yet.</p>`}</section>`;
     })}`);
   };
   const reload = async () => {
@@ -69,7 +73,7 @@ export async function rolesTab(el) {
     });
   };
   $('[data-add]', el).addEventListener('click', async () => {
-    const u = await findPerson();
+    const u = await findPerson(new Set(users.filter((x) => !mayChange(x)).map((x) => x.memberId)));
     if (u) await give(u, u.role === ROLE.MEMBER ? u.planned : u.role, !u.approved);
   });
   on(el, 'click', '[data-choose]', (e, b) => { const u = users.find((x) => x.memberId === b.dataset.choose); give(u, u.role, false); });
