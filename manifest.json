@@ -1,7 +1,7 @@
 {
   "name": "PGD-GB IBA-DU Alumni Network",
   "short_name": "PGD-GB Alumni",
-  "description": "The alumni directory of the Post Graduate Diploma in Garment Business (PGD-GB), IBA, University of Dhaka.",
+  "description": "An independent directory by graduates of the Post Graduate Diploma in Garment Business (PGD-GB), IBA, University of Dhaka.",
   "lang": "en",
   "start_url": "./dashboard.html",
   "scope": "./",
