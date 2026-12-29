@@ -136,6 +136,13 @@ export async function resolveRequest(id, approve, { memberId, cardChecked, batch
   await removeListed(await rpc('admin_resolve_request', { p_request: id, p_approve: approve, p_member: memberId || null, p_card_checked: cardChecked === true, p_batch: batchNumber ? String(batchNumber) : null, p_join: joinId || null }));
 }
 
+/** Requests that were not accepted, 25 on a page: { total, page, pages, items }. */
+export const listCancelled = (page = 1) => rpc('admin_cancelled', { p_page: page });
+/** Removes one entry of that list for good. A declined registration has a record, which is deleted under Members instead. */
+export const removeCancelled = (id) => rpc('admin_remove_cancelled', { p_request: id });
+/** Are the emails to administrators on, and did the last ones leave? { on, today, daily, failed, lastAt } */
+export const noticeState = () => rpc('admin_notice_state');
+
 /* ---------- import ---------- */
 
 const toRecords = (rows, mapping) => rows.map((cells) => Object.fromEntries(mapping.map((name, i) => [name, cells[i] ?? '']).filter(([name]) => name)));

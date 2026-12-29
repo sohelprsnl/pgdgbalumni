@@ -28,7 +28,7 @@ export async function me() {
   const done = completion(member);
   await withPhotos([member]);
   last = {
-    member, email: r.email, role: r.role, isOwner: r.isOwner === true, verified, sharing, completion: done,
+    member, email: r.email, role: r.role, isOwner: r.isOwner === true, isProtected: r.isProtected === true, verified, sharing, completion: done,
     isAdmin: verified && r.role !== ROLE.MEMBER, can: verified ? PERMISSIONS[r.role] || [] : [],
     idCardSent: r.idCardSent, idCardNote: r.idCardNote, deletionRequested: r.deletionRequested, termsDue: r.termsDue,
   };

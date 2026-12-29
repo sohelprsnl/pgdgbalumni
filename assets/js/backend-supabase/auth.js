@@ -148,6 +148,7 @@ export async function submitIdCard(image) {
   const s = session.get();
   if (!s) throw new AppError('Your session has ended. Please log in again.', 'unauthenticated');
   await sendCard(s, image);
+  await rpc('id_card_sent').catch(() => {}); // tells the administrators. The photo has arrived in any case
 }
 
 /* ---------- claiming an existing profile ---------- */
