@@ -1,6 +1,6 @@
 /** Admin panel: one page with a tab per tool. Each tool lives in its own module. */
 import { $, $$, html, render } from '../../core/html.js';
-import { run } from '../../ui/components.js';
+import { loadFailed } from '../../ui/components.js';
 import { mountShell, pageHead } from '../../ui/shell.js';
 import { overview } from './overview.js';
 import { membersTab } from './members.js';
@@ -27,7 +27,7 @@ if (shell) {
   const TABS = Object.fromEntries(Object.entries(ALL_TABS).filter(([, [, , need]]) => shell.me.can.includes(need)));
   render(shell.main, html`${pageHead('Admin panel', `Your level: ${ROLE_LABEL[shell.me.role]}. ${shell.me.can.includes('members') ? 'You see complete records here' : 'You see member records here, without private details'}. Important changes are written to the audit log.`)}
     <nav class="tabs" aria-label="Admin tools">${Object.entries(TABS).map(([k, [label]]) => html`<a href="#${k}" data-tab="${k}">${label}</a>`)}</nav><div id="panel"></div>`);
-  const open = () => {
+  const open = async () => {
     // Hash form: #members?status=unclaimed
     const [name, query] = location.hash.slice(1).split('?');
     const key = TABS[name] ? name : 'overview';
@@ -35,7 +35,12 @@ if (shell) {
     // A fresh element per tab drops the previous tab's listeners.
     const panel = Object.assign(document.createElement('div'), { id: 'panel' });
     $('#panel').replaceWith(panel);
-    run(null, () => TABS[key][1](panel, new URLSearchParams(query || ''), shell.me));
+    try {
+      await TABS[key][1](panel, new URLSearchParams(query || ''), shell.me);
+    } catch (e) {
+      await loadFailed(panel, e);
+      open(); // from the start, because the tool may have connected some of its buttons already
+    }
   };
   window.addEventListener('hashchange', open);
   open();

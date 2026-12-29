@@ -49,7 +49,7 @@ export async function memberForm(id) {
   const [m, lists] = await Promise.all([id ? api.admin.getMember(id) : {}, api.members.formOptions()]);
   return dialog({
     title: id ? `Edit ${m.fullName}` : 'Add member', wide: true,
-    body: html`<form novalidate><p class="muted">${id ? `${m.memberNo}, ${STATUS_LABEL[m.status].toLowerCase()}` : 'The record starts as an unclaimed profile. The member then claims it with the email or mobile number you enter.'}</p>
+    body: html`<form novalidate><p class="muted">${id ? `${m.memberNo}, ${STATUS_LABEL[m.status].toLowerCase()}` : 'The record starts as an unclaimed profile. The member then claims it with the email address you enter.'}</p>
       ${m.newBatch && !m.batchNumber ? html`<p class="notice">Typed at registration: ${batchName(m.newBatch)}. It is not in the list yet, and is added when the registration is approved under Requests.</p>` : ''}
       ${SECTIONS.map((s) => html`<h3>${SECTION_TITLE[s]}</h3>${{ Professional: historyPlaceholder('jobs'), Education: historyPlaceholder('education'), Achievements: ACHIEVEMENTS.map(extraPlaceholder) }[s] || ''}<div class="form-grid">${FIELDS.filter((f) => f.section === s && !f.fromBatch && !f.derived && f.type !== 'entries' && !['photo', 'jobs', 'education'].includes(f.name)).map((f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists))}${s === 'Academic' ? batchPanel() : ''}</div>${s === 'Contact' ? extraPlaceholder('links') : ''}`)}
       <div class="actions sticky-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">${id ? 'Save changes' : 'Add member'}</button></div></form>`,
