@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sohelprsnl.pgdgbalumni",
+      "sha256_cert_fingerprints": [
+        "4D:2B:FD:AA:19:E8:25:31:0B:90:7B:8D:29:AB:2E:A5:BB:AD:9A:6C:22:D6:C7:EE:04:5A:72:BD:BD:24:40:2A"
+      ]
+    }
+  }
+]
