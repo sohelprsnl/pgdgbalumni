@@ -43,7 +43,7 @@
     <ul class="bullets">
       <li>To show the directory, profiles, batches, photos, events and news to members</li>
       <li>To check that a new member studied PGD-GB</li>
-      <li>To log you in and to send you codes by email</li>
+      <li>To log you in, to send you codes by email, and to tell you when your registration or request is approved</li>
       <li>To contact alumni about the network</li>
       <li>To answer requests and reports, and to protect the site against misuse</li>
     </ul>
@@ -64,7 +64,7 @@
     <ul class="bullets">
       <li><strong>Supabase</strong> stores the database, the photos and the logins. The database is in Mumbai, India.</li>
       <li><strong>GitHub Pages</strong> delivers the pages of the site. It receives no member records.</li>
-      <li><strong>Resend</strong> sends the emails with codes. It receives your email address and the message. It also sends the emails to administrators about registrations and claims, with the details named above.</li>
+      <li><strong>Resend</strong> sends the emails with codes. It receives your email address and the message. It also sends the emails to administrators about registrations and claims, with the details named above. When an administrator approves your registration or claim request, it also sends you a welcome email with your name.</li>
       <li><strong>Cloudflare Turnstile</strong> checks that a person is there and not a robot: when you log in, register, claim a profile, reset your password or ask for a code. It receives your internet address and technical data of your browser.</li>
       <li><strong>WhatsApp</strong> opens only when you choose a WhatsApp button. Its own privacy policy applies then.</li>
     </ul>
@@ -85,7 +85,7 @@
     <h2>How long we keep it</h2>
     <ul class="bullets">
       <li><strong>Records and profiles:</strong> until you or an administrator deletes them.</li>
-      <li><strong>ID card photos:</strong> until an administrator has decided about the registration. Then the photo is deleted. If that fails, it is deleted with the next decision.</li>
+      <li><strong>ID card photos:</strong> when an administrator approves the registration, the photo is deleted. If that fails, it is deleted with the next decision. When a registration is cancelled, we keep the photo for up to 30 days, so that a mistake can be corrected. Then it is deleted. It is deleted earlier if the request is removed or if you ask us.</li>
       <li><strong>Requests that were not accepted:</strong> until a Main Admin removes them. Write to us, and we remove yours within 30 days. Emails to administrators stay in their mailboxes until they delete them.</li>
       <li><strong>Log:</strong> as long as the network runs. After a deletion, the lines about you hold only your member number.</li>
       <li><strong>Security copies:</strong> before an update we save a copy of the records. We delete it after 30 days, so a deleted person can stay in such a copy until then. Supabase makes no backups of its own on our plan.</li>
