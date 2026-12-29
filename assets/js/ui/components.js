@@ -121,9 +121,9 @@ export function dialog({ title, body, wide = false, setup }) {
   });
 }
 
-export const confirmBox = ({ title, text, action, danger = false }) => dialog({
+export const confirmBox = ({ title, text, action, danger = false, back = 'Cancel' }) => dialog({
   title,
-  body: html`<p>${text}</p><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-yes>${action}</button></div>`,
+  body: html`<p>${text}</p><div class="actions"><button class="btn" data-close>${back}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-yes>${action}</button></div>`,
   setup: (d, close) => $('[data-yes]', d).addEventListener('click', () => close(true)),
 });
 
