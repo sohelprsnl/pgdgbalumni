@@ -10,7 +10,7 @@ export const APP = Object.freeze({
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
   /** On the home page and in every footer. privacy.html, terms.html and delete-account.html have the same words. */
   independent: 'An independent site by graduates. Not an official site of IBA or the University of Dhaka.',
-  version: '1.12.0',
+  version: '1.13.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -117,6 +117,8 @@ export const LIMITS = Object.freeze({
   otpAttempts: 5,
   otpPerHour: 5,
   studentIdPerHour: 5,
+  /** How long the ID card photo stays after a cancelled registration. privacy.html, ui/id-card.js and the database name the same number. */
+  idCardKeepDays: 30,
   loginAttempts: 5,
   loginLockMinutes: 5,
   imageMaxBytes: 5 * 1024 * 1024,
