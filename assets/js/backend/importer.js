@@ -87,7 +87,7 @@ export function analyse(records, state) {
       if (!known) warnings.push(`Program "${values.program}" is not in the list, so the program of the batch is used`);
       values.program = known || '';
     }
-    if (!values.personalEmail && !values.officialEmail && !values.mobile) warnings.push('No email or mobile number, so the member will need help from an administrator to claim it');
+    if (!values.personalEmail && !values.officialEmail) warnings.push('No email, so the member will need help from an administrator to claim it');
     if (!isFilled(values.batchNumber)) warnings.push('No batch number');
     warnings.push(...spelling(values));
 
