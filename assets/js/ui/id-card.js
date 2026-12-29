@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 export const idCardField = () => html`<div class="field id-card"><span class="label" id="id-card-label">${ID_CARD.label}</span>
   <div class="id-card-preview" data-card-preview hidden></div>
   <label class="btn file-btn">${icon('camera')} <span data-card-text>Choose or take a photo</span><input type="file" name="idCard" accept="image/jpeg,image/png,image/webp" aria-labelledby="id-card-label" aria-describedby="id-card-hint"></label>
-  <p class="hint" id="id-card-hint">Your name has to be readable. Only administrators see this photo, to check that you studied PGD-GB. It is deleted once your registration is decided.</p></div>`;
+  <p class="hint" id="id-card-hint">Your name has to be readable. Only administrators see this photo, to check that you studied PGD-GB. It is deleted when your registration is approved. If it is not accepted, the photo is deleted after 30 days at the latest.</p></div>`;
 
 /** Connects the field and returns a function that gives the prepared photo, or ''. */
 export function mountIdCard(form) {
