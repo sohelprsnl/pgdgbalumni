@@ -5,7 +5,7 @@ import { batchName, fmtDate, inBatch, lower, plural } from '../core/format.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { prepareGalleryPhoto } from '../core/image.js';
 import { albumTile, openViewer, photoAlt } from '../ui/album.js';
-import { confirmBox, dialog, empty, onSubmit, options, run, showErrors, toast } from '../ui/components.js';
+import { confirmBox, dialog, empty, load, noAnswer, onSubmit, options, run, showErrors, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { reportDialog } from '../ui/safety.js';
 import { mountShell, pageHead } from '../ui/shell.js';
@@ -16,7 +16,7 @@ const BADGE = { open: 'badge-review', approved: 'badge-ready', declined: 'badge-
 const shell = await mountShell({ active: 'gallery', title: 'Photo gallery' });
 if (shell) {
   const { me, main } = shell, wanted = new URLSearchParams(location.search).get('album');
-  let data = await api.gallery.albums();
+  let data = await load(main, api.gallery.albums);
 
   /* ---------- sending photos ---------- */
 
@@ -120,7 +120,7 @@ if (shell) {
 
   async function showAlbum(id) {
     const back = html`<a href="gallery.html">${icon('left')} All albums</a>`;
-    const a = await api.gallery.album(id).catch((e) => { render(main, html`<p>${back}</p>${empty('Album not found', e.message, '', true)}`); });
+    const a = await load(main, () => api.gallery.album(id).catch((e) => { if (noAnswer(e)) throw e; render(main, html`<p>${back}</p>${empty('Album not found', e.message, '', true)}`); }));
     if (!a) return;
     document.title = `${a.title} | ${document.title.split(' | ').pop()}`;
     const mayEdit = me.can.includes('gallery');

@@ -7,7 +7,7 @@ import { batchName, displayValue, inline, safeUrl, telHref } from '../core/forma
 import { openPhoto } from '../core/image.js';
 import { LIMITS } from '../config.js';
 import { waStatus } from '../core/whatsapp.js';
-import { applyWidths, avatar, claimTag, confirmBox, empty, fieldInput, headline, linkBirth, linkWhatsApp, meter, onSubmit, run, toast, waButton } from '../ui/components.js';
+import { applyWidths, avatar, claimTag, confirmBox, empty, fieldInput, headline, linkBirth, linkWhatsApp, load, meter, noAnswer, onSubmit, run, toast, waButton } from '../ui/components.js';
 import { programDefault } from '../ui/batch.js';
 import { collect, educationItem, extraList, extraPlaceholder, historyPlaceholder, jobItem, linkRows, mountHistory } from '../ui/history.js';
 import { icon } from '../ui/icons.js';
@@ -35,7 +35,8 @@ function value(name, v) {
 async function show({ me, main }, id) {
   let data;
   try {
-    data = await api.members.profile(id);
+    data = await load(main, () => api.members.profile(id).catch((e) => { if (noAnswer(e)) throw e; return { missing: e }; }));
+    if (data.missing) throw data.missing;
   } catch (e) {
     render(main, empty('Profile not available', e.message, html`<a class="btn" href="directory.html">Back to the directory</a>`, true));
     return;
@@ -94,7 +95,7 @@ async function show({ me, main }, id) {
 }
 
 async function edit({ me, main }) {
-  const lists = await api.members.formOptions();
+  const lists = await load(main, api.members.formOptions);
   const m = me.member;
   let photo = m.photo || '', dirty = false;
   const input = (f) => fieldInput(f.name, f.name === 'program' ? m.ownProgram : m[f.name], lists);

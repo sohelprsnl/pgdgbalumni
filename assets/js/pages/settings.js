@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { $, html, on, render } from '../core/html.js';
 import { CATEGORIES } from '../core/fields.js';
 import { fmtDate, inline } from '../core/format.js';
-import { confirmBox, dialog, onSubmit, run, toast } from '../ui/components.js';
+import { confirmBox, dialog, load, onSubmit, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { install, onInstallChange } from '../ui/pwa.js';
 import { legalLinks, mountShell, pageHead } from '../ui/shell.js';
@@ -50,7 +50,7 @@ if (shell) {
     render($('#blocked'), html`<h2>Blocked members</h2>${list.length ? html`<p class="small muted">You and these members do not see each other here.</p><ul class="list">${list.map((b) => html`<li class="split"><span>${b.name}<span class="small muted block">Since ${fmtDate(b.at)}</span></span><button class="btn btn-sm" data-unblock="${b.id}" aria-label="Unblock ${b.name}">Unblock</button></li>`)}</ul>`
       : html`<p>You have not blocked anyone. To block a member, open the profile and choose Block at the bottom.</p>`}`);
   };
-  await run(null, drawBlocked);
+  load($('#blocked'), drawBlocked); // not awaited, so the rest of the page works without it
   on(main, 'click', '[data-unblock]', (e, b) => run(b, async () => { await api.safety.unblock(b.dataset.unblock); toast('Unblocked. You can see each other again.'); await drawBlocked(); }));
 
   on(main, 'change', '[data-cat]', async (e, box) => {

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
 import { callName, inline, timeAgo } from '../core/format.js';
-import { applyWidths, memberRow, meter } from '../ui/components.js';
+import { applyWidths, load, memberRow, meter } from '../ui/components.js';
 import { barChart } from '../ui/charts.js';
 import { icon } from '../ui/icons.js';
 import { latest, postLine } from '../ui/posts.js';
@@ -10,7 +10,7 @@ import { mountShell } from '../ui/shell.js';
 const shell = await mountShell({ active: 'dashboard', title: 'Dashboard' });
 if (shell) {
   const { me, main } = shell;
-  const [data, posts] = await Promise.all([api.members.home(), api.posts.list()]);
+  const [data, posts] = await load(main, () => Promise.all([api.members.home(), api.posts.list()]));
   const newest = latest(posts, 3);
   const { percent, missing } = me.completion;
   const sharing = Object.values(me.sharing).filter((s) => s.on).length;

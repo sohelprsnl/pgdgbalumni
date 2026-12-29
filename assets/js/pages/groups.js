@@ -4,7 +4,7 @@ import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { FIELD } from '../core/fields.js';
 import { batchName, fold, plural } from '../core/format.js';
 import { telHref } from '../core/format.js';
-import { avatar, claimTag, empty, headline, lockedNotice, waButton } from '../ui/components.js';
+import { avatar, claimTag, empty, headline, load, lockedNotice, waButton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
 
@@ -21,7 +21,7 @@ const kind = document.body.dataset.kind, k = KINDS[kind];
 const shell = await mountShell({ active: 'directory', title: k.title });
 if (shell) {
   const { main } = shell;
-  const { groups, locked } = await api.members.groups(kind);
+  const { groups, locked } = await load(main, () => api.members.groups(kind));
   const label = (g) => (kind === 'batch' ? batchName(g.name) : g.name);
   const letter = (g) => (/^[a-z]/i.exec(g.name)?.[0].toUpperCase() || '#');
   const contactLine = (m) => CONTACT.filter((f) => m[f]).map((f) => html`<a href="${FIELD[f].type === 'email' ? `mailto:${m[f]}` : telHref(m[f])}">${m[f]}</a>`);

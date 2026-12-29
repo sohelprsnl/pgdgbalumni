@@ -1,13 +1,13 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
 
-import { onSubmit, options } from '../ui/components.js';
+import { load, onSubmit, options } from '../ui/components.js';
 import { mountAuth, passwordFields, verifyEmailStep } from '../ui/auth-layout.js';
 import { batchInput, batchPanel, linkBatch } from '../ui/batch.js';
 import { idCardField, mountIdCard } from '../ui/id-card.js';
 
 const box = mountAuth('Register');
-const { batches, programs } = await api.auth.publicOptions();
+const { batches, programs } = await load(box, api.auth.publicOptions);
 
 render(box, html`<h1>Register</h1>
   <p class="muted">For PGD-GB graduates who are not listed yet. Not sure? <a href="claim.html">Check with your email</a> first.</p>

@@ -4,7 +4,7 @@ import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { downloadCsv } from '../core/csv.js';
 import { departmentGroups, designationGroups } from '../core/choices.js';
 import { batchName, plural } from '../core/format.js';
-import { ADD, addableOptions, confirmBox, empty, groupedOptions, memberCard, options, pager, run, toast } from '../ui/components.js';
+import { ADD, addableOptions, confirmBox, empty, groupedOptions, load, memberCard, options, pager, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { enableFilterAdd } from '../ui/lists.js';
 import { directoryTabs, mountShell, pageHead, takeSearch } from '../ui/shell.js';
@@ -27,7 +27,7 @@ if (shell) {
   const filters = Object.fromEntries(KEYS.map((k) => [k, params.get(k) || '']));
   filters.q = takeSearch() || history.state?.q || filters.q; // a new search, then a reload or the back button, then an old link
   let page = Number(params.get('page')) || 1;
-  const [opt, first] = await Promise.all([api.members.filterOptions(), api.members.directory()]);
+  const [opt, first] = await load(main, () => Promise.all([api.members.filterOptions(), api.members.directory()]));
   const isLocked = (k) => first.locked.includes(NEEDS[k]);
   const lists = { shared: { department: opt.departments, designation: opt.designations }, departmentIndustries: opt.departmentIndustries };
   const grouped = { designation: () => groupedOptions(designationGroups(lists), filters.designation, 'All designations'), department: () => groupedOptions(departmentGroups(lists, filters.industry), filters.department, 'All departments') };
@@ -87,5 +87,5 @@ if (shell) {
     if (ok) run(e.target, async () => { const r = await api.members.exportDirectory(filters); downloadCsv('pgd-gb-directory.csv', r.csv); toast(`Exported ${plural(r.count, 'member')}.`); });
   });
   toggle(active() > 0);
-  await run(null, update);
+  await load(results, update);
 }

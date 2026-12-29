@@ -1,7 +1,7 @@
 /** Events and news. Everyone reads the same page. A Main Admin or Moderator also gets the buttons to post. */
 import { api } from '../api.js';
 import { $, html, on, render } from '../core/html.js';
-import { confirmBox, dialog, onSubmit, run, toast } from '../ui/components.js';
+import { confirmBox, dialog, load, onSubmit, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { postItem } from '../ui/posts.js';
 import { reportDialog } from '../ui/safety.js';
@@ -51,7 +51,7 @@ if (shell) {
   on(main, 'click', '[data-more]', (e, b) => { more[b.dataset.more] += SHOWN; run(null, draw); });
 
   const target = location.hash.slice(3);
-  await run(null, async () => { // a link from another page can point to an older entry
+  await load(main, async () => { // a link from another page can point to an older entry
     data = await api.posts.list();
     if (target) more = { past: Math.max(SHOWN, data.past.findIndex((p) => p.id === target) + 1), news: Math.max(SHOWN, data.news.findIndex((p) => p.id === target) + 1) };
     await draw();
