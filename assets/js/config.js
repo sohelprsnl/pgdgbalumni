@@ -8,7 +8,9 @@ export const APP = Object.freeze({
   tagline: 'Connect. Collaborate. Grow.',
   program: 'Post Graduate Diploma in Garment Business (PGD-GB)',
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
-  version: '1.11.1',
+  /** On the home page and in every footer. privacy.html, terms.html and delete-account.html have the same words. */
+  independent: 'An independent site by graduates. Not an official site of IBA or the University of Dhaka.',
+  version: '1.11.3',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
@@ -18,6 +20,15 @@ export const APP = Object.freeze({
  * in DATABASE. tools/build-website.ps1 sets it to false and leaves out the files behind it.
  */
 export const LOCAL_CHECK = false;
+
+/**
+ * Who made the site, for the public footer. It does not say who is responsible: privacy.html does that.
+ * The three plain pages have the same line by hand. Names and links only, no pictures.
+ */
+export const MAKERS = Object.freeze([
+  { name: 'Md. Sohel Rana', site: 'sohelprsnl.com' },
+  { name: 'Samia Afrin Nidhi', site: 'samianidhi.com' },
+]);
 
 /** The two programs are fixed. Each member chooses one in their own profile. */
 export const PROGRAMS = Object.freeze(['SEIP', 'SICIP']);
