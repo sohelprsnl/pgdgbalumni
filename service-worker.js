@@ -7,7 +7,7 @@
  *
  * Raise VERSION with every release, and add new files to SHELL.
  */
-const VERSION = 'online-202612291156';
+const VERSION = 'online-202612291609';
 const CACHE = `pgdgb-${VERSION}`;
 const js = (dir, names) => names.map((n) => `assets/js/${dir}${n}.js`);
 const SHELL = [
