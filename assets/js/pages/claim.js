@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
-import { batchName, maskEmail } from '../core/format.js';
+import { batchLabel, maskEmail } from '../core/format.js';
 import { onSubmit, options } from '../ui/components.js';
 import { codeStep, mountAuth, passwordFields, verifyEmailStep } from '../ui/auth-layout.js';
 
@@ -78,7 +78,7 @@ function nothingStep() {
 
 function passwordStep(ticket, found) {
   render(box, html`${steps(3)}<h1>Welcome, ${found.fullName}</h1>
-    <p class="muted">${found.batchNumber ? `${batchName(found.batchNumber)}. ` : ''}Create a password to finish. Your contact details stay hidden until you choose to share them.</p>
+    <p class="muted">${found.batchNumber ? `${batchLabel(found)}. ` : ''}Create a password to finish. Your contact details stay hidden until you choose to share them.</p>
     <form novalidate><div class="field"><label for="email">Email for logging in</label><input id="email" name="email" type="email" autocomplete="username" value="${found.email}" required><p class="hint">If you change it, we send a code to the new address.</p></div>
     ${passwordFields()}<button class="btn btn-primary btn-block">Claim profile</button></form>`);
   onSubmit($('form', box), async (v) => {
@@ -94,7 +94,7 @@ async function helpStep() {
     <p class="muted">An administrator checks who you are, for example against your certificate, and then connects your profile to a new email.</p>
     <form novalidate>
       <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" maxlength="100"></div>
-      <div class="field"><label for="batchNumber">Batch number</label><select id="batchNumber" name="batchNumber">${options(batches.map((b) => [b.number, batchName(b.number)]), '', 'I am not sure')}</select></div>
+      <div class="field"><label for="batchNumber">Batch number</label><select id="batchNumber" name="batchNumber">${options(batches.map((b) => [b.number, batchLabel({ batchNumber: b.number, program: b.program })]), '', 'I am not sure')}</select></div>
       <div class="field"><label for="contact">Email we can reach you at</label><input id="contact" name="contact" type="email" autocomplete="email"></div>
       <div class="field"><label for="message">How can we confirm it is you?</label><textarea id="message" name="message" rows="3" maxlength="500"></textarea></div>
       <button class="btn btn-primary btn-block">Send request</button></form>

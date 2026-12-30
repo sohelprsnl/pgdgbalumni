@@ -1,9 +1,9 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
 
-import { load, onSubmit, options } from '../ui/components.js';
+import { load, onSubmit } from '../ui/components.js';
 import { mountAuth, passwordFields, verifyEmailStep } from '../ui/auth-layout.js';
-import { batchInput, batchPanel, linkBatch } from '../ui/batch.js';
+import { batchPanel, classInputs, linkRegistration } from '../ui/batch.js';
 import { idCardField, mountIdCard } from '../ui/id-card.js';
 
 const box = mountAuth('Register');
@@ -17,8 +17,7 @@ render(box, html`<h1>Register</h1>
     <div class="field"><label for="studentId">Student ID (optional)</label><input id="studentId" name="studentId" autocomplete="off" maxlength="30" value="${sessionStorage.getItem('pgdgb.studentId') || ''}"><p class="hint">Your roll number. It helps an administrator to find a record that may already be yours.</p></div>
     <div class="field"><label for="mobile">Mobile number</label><input id="mobile" name="mobile" type="tel" autocomplete="tel" placeholder="+8801…" required></div>
     <div class="grid-2">
-      ${batchInput(batches.map((b) => b.number))}
-      <div class="field"><label for="program">Program</label><select id="program" name="program">${options(programs, '', '')}</select></div>
+      ${classInputs(programs)}
     </div>
     ${batchPanel()}
     ${idCardField()}
@@ -29,7 +28,7 @@ render(box, html`<h1>Register</h1>
   <p class="small">Already have an account? <a href="login.html">Log in</a></p>`);
 
 const form = $('form', box);
-linkBatch(form, batches, 'Choose');
+linkRegistration(form, batches);
 const idCard = mountIdCard(form);
 onSubmit(form, async (v) => {
   const r = await api.auth.register({ ...v, idCard: idCard() });

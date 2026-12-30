@@ -3,17 +3,14 @@
  * Facts about the program come from IBA's own pages, listed in docs/HOME_CONTENT.md. Check them there before changing a number.
  */
 import { api } from '../api.js';
-import { APP } from '../config.js';
+import { APP, MAKERS } from '../config.js';
 import { $, html, render } from '../core/html.js';
 import { albumTile } from '../ui/album.js';
 import { latest, postLine } from '../ui/posts.js';
 import { mountShell } from '../ui/shell.js';
 
-const LINKS = {
-  iba: 'https://www.iba-du.edu/localhost/iba/index.php/page/view/386.html',
-  notice: 'https://sicip.gov.bd/backend/assets/images/notices/20260831094518_6a954d2e42547_PGD-GB_Advertisement_draft_Final.pdf',
-  apply: 'https://sicip.iba-du.edu/',
-};
+/** The page about the course itself. Notices and application pages change every year, so they are not linked. */
+const IBA = 'https://www.iba-du.edu/localhost/iba/index.php/page/view/386.html';
 const out = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
 
 const USES = [
@@ -56,6 +53,12 @@ render(main, html`
     <dl class="uses">${USES.map(([title, text]) => html`<div><dt>${title}</dt><dd>${text}</dd></div>`)}</dl>
   </section>
 
+  <section class="home-part" aria-labelledby="made"><h2 id="made">Who made this site</h2>
+    <p>Two graduates of PGD-GB Batch 11 made this site for the group.</p>
+    <ul class="makers">${MAKERS.map((m) => html`<li><strong>${m.name}</strong><span class="muted small">PGD-GB Batch 11</span>${out(`https://${m.site}`, m.site)}</li>`)}</ul>
+    <p class="muted small">The administrators of the group run the site and check who joins.</p>
+  </section>
+
   ${data?.latest.length ? html`<section class="home-part" aria-labelledby="photos"><div class="split"><h2 id="photos">Latest photos</h2><a href="gallery.html">See all albums</a></div><div class="albums">${data.latest.map(albumTile)}</div></section>` : ''}
 
   <section class="home-part" aria-labelledby="what"><h2 id="what">About PGD-GB</h2>
@@ -64,18 +67,9 @@ render(main, html`
     <ol class="modules">${MODULES.map(([title, text], i) => html`<li><span class="muted small">Module ${i + 1}</span><h3>${title}</h3><p>${text}</p></li>`)}</ol>
     <p class="muted small">In earlier batches the industry attachment came second and the garment trade third.</p>
     <div class="grid-2 top">
-      <div class="plain-part"><h3>Class times</h3><p><strong>If you already work in the industry:</strong> Fridays and Saturdays, and some weekday evenings.</p><p><strong>If you are a fresh graduate:</strong> weekday afternoons and evenings, and some weekend days.</p></div>
-      <div class="plain-part"><h3>Batch 11 as an example</h3><p>Batch 11 started in 2025 and had 108 classes: 40 in module 1, 48 in module 2 and 20 in module 3. Other batches can differ.</p></div>
-      <div class="plain-part"><h3>SEIP and SICIP</h3><p>The earlier batches studied under SEIP, the Skills for Employment Investment Program. The current ones are supported by SICIP, the Skills for Industry Competitiveness and Innovation Program. Both belong to the Finance Division of the Ministry of Finance.</p></div>
-      <div class="plain-part"><h3>IBA's program office</h3><p>PGD-GB Program Office<br>Library (IBA) Building, 1st floor<br>University of Dhaka, Dhaka 1000</p><p>Contact this office about the course. It does not run this site.</p><p>${out(LINKS.iba, 'PGD-GB on the IBA website')}</p></div>
+      <div class="plain-part"><h3>SEIP and SICIP</h3><p>Earlier batches studied under SEIP, the Skills for Employment Investment Program. Later batches studied under SICIP, the Skills for Industry Competitiveness and Innovation Program. Both belong to the Finance Division of the Ministry of Finance.</p></div>
+      <div class="plain-part"><h3>Want to study PGD-GB?</h3><p>IBA runs the course and takes the applications, not this site. Ask the PGD-GB Program Office: Library (IBA) Building, 1st floor, University of Dhaka, Dhaka 1000.</p><p>${out(IBA, 'PGD-GB on the IBA website')}</p></div>
     </div>
-  </section>
-
-  <section class="home-part" aria-labelledby="join"><h2 id="join">Who can apply for PGD-GB</h2>
-    <p>These were the main conditions for the 2026 intake. They can change, so read the current notice first.</p>
-    <ul class="bullets"><li>A bachelor's degree in any subject, with a CGPA of at least 2.50 out of 4.00</li><li>Three years of work in the garment sector, or a degree in IPE, textile or business for applicants without experience</li><li>Not older than 48 years on the day of the application</li><li>No earlier diploma under SEIP or SICIP</li></ul>
-    <p>Applicants take a written test and then an interview. The tuition fee was fully waived, and participants received an allowance. Applications go to IBA, not to this site.</p>
-    <p class="actions">${out(LINKS.notice, 'Read the 2026 notice (PDF)')}${out(LINKS.apply, "IBA's application website")}</p>
   </section>
 
   ${me ? '' : html`<section class="home-part last" aria-labelledby="did"><h2 id="did">Did you complete PGD-GB?</h2><p>Check first whether you are already listed. If not, register.</p><div class="actions">${join}</div></section>`}`);

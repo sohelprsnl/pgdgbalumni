@@ -2,9 +2,9 @@
 import { api } from '../api.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { FIELD } from '../core/fields.js';
-import { batchName, fold, plural } from '../core/format.js';
+import { batchLabel, fold, plural } from '../core/format.js';
 import { telHref } from '../core/format.js';
-import { avatar, claimTag, empty, headline, load, lockedNotice, waButton } from '../ui/components.js';
+import { avatar, claimTag, empty, headline, load, lockedNotice, roleTag, waButton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { directoryTabs, mountShell, pageHead } from '../ui/shell.js';
 
@@ -22,10 +22,10 @@ const shell = await mountShell({ active: 'directory', title: k.title });
 if (shell) {
   const { main } = shell;
   const { groups, locked } = await load(main, () => api.members.groups(kind));
-  const label = (g) => (kind === 'batch' ? batchName(g.name) : g.name);
+  const label = (g) => (kind === 'batch' ? batchLabel({ batchNumber: g.name, program: g.program }) : g.name);
   const letter = (g) => (/^[a-z]/i.exec(g.name)?.[0].toUpperCase() || '#');
   const contactLine = (m) => CONTACT.filter((f) => m[f]).map((f) => html`<a href="${FIELD[f].type === 'email' ? `mailto:${m[f]}` : telHref(m[f])}">${m[f]}</a>`);
-  const row = (m) => html`<li class="group-member">${avatar(m, 'sm')}<span class="grow"><a href="profile.html?id=${encodeURIComponent(m.id)}"><strong>${m.fullName}</strong></a>${claimTag(m)}
+  const row = (m) => html`<li class="group-member">${avatar(m, 'sm')}<span class="grow"><a href="profile.html?id=${encodeURIComponent(m.id)}"><strong>${m.fullName}</strong></a>${roleTag(m)}${claimTag(m)}
     <span class="muted small block">${kind === 'company' ? m.designation || '' : headline(m)}</span></span><span class="contacts small">${contactLine(m)}${waButton(m)}</span></li>`;
   const byLetter = kind === 'company' && groups.length > STEP, letters = byLetter ? [...new Set(groups.map(letter))].sort() : [];
 
@@ -45,7 +45,7 @@ if (shell) {
       if (first) list = list.sort((a, b) => a.name.localeCompare(b.name, 'en'));
       $('#shown').textContent = list.length > limit ? `Showing ${limit} of ${list.length}` : '';
       render($('#groups'), list.length ? list.slice(0, limit).map((g) => html`<details class="card group" ${isOpen(g) ? html`open` : ''}>
-        <summary><span class="grow"><strong>${label(g)}</strong>${g.session ? html`<span class="muted small block">${g.program ? `${g.program}, ` : ''}session ${g.session}</span>` : ''}</span>
+        <summary><span class="grow"><strong>${label(g)}</strong>${g.session ? html`<span class="muted small block">Session ${g.session}</span>` : ''}</span>
           <span class="muted small nowrap">${plural(g.members.length, 'member')}</span>${icon('right', 'chevron')}</summary>
         ${g.members.length ? html`<ul class="list">${g.members.slice(0, SHOW).map(row)}</ul><p><a href="directory.html?${k.link(g)}">${g.members.length > SHOW ? `See all ${g.members.length} in the directory` : 'Open in the directory with filters'}</a></p>` : html`<p class="muted">You cannot see any members here yet.</p>`}
       </details>`) : empty('Nothing found', 'Try a shorter search.'));

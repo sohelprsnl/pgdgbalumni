@@ -3,7 +3,7 @@ import { ROLE } from '../config.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { downloadCsv } from '../core/csv.js';
 import { departmentGroups, designationGroups } from '../core/choices.js';
-import { batchName, plural } from '../core/format.js';
+import { batchLabel, plural } from '../core/format.js';
 import { ADD, addableOptions, confirmBox, empty, groupedOptions, load, memberCard, options, pager, run, toast } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { enableFilterAdd } from '../ui/lists.js';
@@ -39,7 +39,7 @@ if (shell) {
       <button type="button" class="btn" data-toggle aria-expanded="false" aria-controls="more-filters">${icon('filter')} Filters <span data-count></span></button></div>
       <div id="more-filters" class="filter-grid" hidden>
         ${select('program', 'Program', opt.programs, 'All programs')}
-        ${select('batch', 'Batch', opt.batches.map((b) => [b, batchName(b)]), 'All batches')}
+        ${select('batch', 'Batch', opt.batches.map((b) => [b, batchLabel({ batchNumber: b })]), 'All batches')}
         ${select('company', 'Company', opt.companies, 'All companies')}
         ${select('designation', 'Designation', opt.designations)}
         ${select('industry', 'Industry', opt.industries, 'All industries')}

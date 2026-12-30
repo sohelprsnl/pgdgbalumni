@@ -1,6 +1,6 @@
 /** The form on delete-account.html. It works without a login. The text around it is plain HTML. */
 import { api } from '../api.js';
-import { batchName } from '../core/format.js';
+import { batchLabel } from '../core/format.js';
 import { $, html, render } from '../core/html.js';
 import { onSubmit, options } from '../ui/components.js';
 import { codeStep } from '../ui/auth-layout.js';
@@ -36,7 +36,7 @@ async function helpStep() {
   render(box, html`<h2>Ask without a code</h2><p>An administrator first makes sure that it is you, and may contact you for that.</p>
     <form novalidate>
       <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" maxlength="100"></div>
-      <div class="field"><label for="batchNumber">Batch</label><select id="batchNumber" name="batchNumber">${options(batches.map((b) => [b.number, batchName(b.number)]), '', 'I am not sure')}</select></div>
+      <div class="field"><label for="batchNumber">Batch</label><select id="batchNumber" name="batchNumber">${options(batches.map((b) => [b.number, batchLabel({ batchNumber: b.number, program: b.program })]), '', 'I am not sure')}</select></div>
       <div class="field"><label for="contact">Email we can reach you at</label><input id="contact" name="contact" type="email" autocomplete="email"></div>
       <div class="field"><label for="message">How can we confirm it is you?</label><textarea id="message" name="message" rows="3" maxlength="500"></textarea></div>
       <div class="actions"><button class="btn btn-primary">Send request</button></div></form>

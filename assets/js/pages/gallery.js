@@ -1,7 +1,7 @@
 /** Photo gallery: all albums, one album (?album=), sending photos and following the own requests. */
 import { api } from '../api.js';
 import { GALLERY_TYPES, LIMITS } from '../config.js';
-import { batchName, fmtDate, inBatch, lower, plural } from '../core/format.js';
+import { batchLabel, fmtDate, lower, plural } from '../core/format.js';
 import { $, $$, debounce, html, on, render } from '../core/html.js';
 import { prepareGalleryPhoto } from '../core/image.js';
 import { albumTile, openViewer, photoAlt } from '../ui/album.js';
@@ -34,7 +34,7 @@ if (shell) {
           <div class="field field-wide"><label for="g-title">Name</label><input id="g-title" name="title" maxlength="90" placeholder="Batch 12 orientation" autocomplete="off"></div>
           <div class="field"><label for="g-type">Kind</label><select id="g-type" name="type">${options(Object.entries(GALLERY_TYPES), '', 'Choose')}</select></div>
           <div class="field"><label for="g-date">Day of the event</label><input id="g-date" name="date" type="date" max="${new Date().toISOString().slice(0, 10)}"></div>
-          <div class="field"><label for="g-batch">Batch</label><select id="g-batch" name="batchNumber">${options(data.allBatches.map((b) => [b, batchName(b)]), '', 'More than one batch')}</select></div></fieldset>
+          <div class="field"><label for="g-batch">Batch</label><select id="g-batch" name="batchNumber">${options(data.allBatches.map((b) => [b, batchLabel({ batchNumber: b })]), '', 'More than one batch')}</select></div></fieldset>
         <div class="field"><label for="g-caption">Description <span class="muted">(optional)</span></label><input id="g-caption" name="caption" maxlength="200" autocomplete="off"></div>
         <div class="field"><label class="check"><input type="checkbox" name="agreed" value="1"><span>I took these photos or may share them, and the people in them are fine with alumni seeing them.</span></label></div>
         <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Send for approval</button></div></form>`,
@@ -95,7 +95,7 @@ if (shell) {
     render(main, html`${pageHead('Photo gallery', 'Photos from classes, ceremonies and reunions. Send yours and an administrator will check them.', html`<button class="btn btn-primary" data-send="">${icon('upload')} Send photos</button>`)}
       <div class="toolbar"><div class="chips" role="group" aria-label="Kind of album"><button class="chip" data-type="" aria-pressed="true">All</button>${Object.entries(GALLERY_TYPES).map(([k, label]) => html`<button class="chip" data-type="${k}" aria-pressed="false">${label}</button>`)}</div>
         <div class="filter-grid gallery-filter"><div class="field"><label for="g-q">Search albums</label><input id="g-q" type="search" placeholder="Iftar, reunion, a lecturer" autocomplete="off"></div>
-          <div class="field"><label for="g-b">Batch</label><select id="g-b">${options([...data.batches.map((b) => [b, batchName(b)]), ['-', 'More than one batch']], '', 'All albums')}</select></div>
+          <div class="field"><label for="g-b">Batch</label><select id="g-b">${options([...data.batches.map((b) => [b, batchLabel({ batchNumber: b })]), ['-', 'More than one batch']], '', 'All albums')}</select></div>
           <div class="field"><label for="g-y">Year</label><select id="g-y">${options(data.years, '', 'All years')}</select></div></div></div>
       <div class="split small"><p class="muted" id="count" role="status"></p><p id="to-mine"></p></div><div id="albums"></div><div id="requests"></div>`);
     const draw = () => {
@@ -124,7 +124,7 @@ if (shell) {
     if (!a) return;
     document.title = `${a.title} | ${document.title.split(' | ').pop()}`;
     const mayEdit = me.can.includes('gallery');
-    render(main, html`<p>${back}</p>${pageHead(a.title, `${fmtDate(a.date)}, ${a.batchNumber ? inBatch(a.batchNumber) : 'several batches'}, ${plural(a.photos.length, 'photo')}`, html`<button class="btn" data-send="${a.id}">${icon('upload')} Add photos</button>`)}
+    render(main, html`<p>${back}</p>${pageHead(a.title, `${fmtDate(a.date)}, ${batchLabel(a) || 'several batches'}, ${plural(a.photos.length, 'photo')}`, html`<button class="btn" data-send="${a.id}">${icon('upload')} Add photos</button>`)}
       ${a.description ? html`<p class="lead">${a.description}</p>` : ''}
       ${a.photos.length ? html`<ul class="photos">${a.photos.map((p, i) => html`<li><button data-open="${i}"><img src="${p.thumb}" width="${p.w}" height="${p.h}" alt="${p.caption || photoAlt(a.title, i, a.photos.length)}" loading="lazy"></button></li>`)}</ul>` : empty('This album is empty', 'Its photos were taken down.')}`);
     on(main, 'click', '[data-open]', (e, b) => openViewer({

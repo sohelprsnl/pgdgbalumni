@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { $, html, render } from '../core/html.js';
-import { callName, inline, timeAgo } from '../core/format.js';
+import { callName, inline, programOf, timeAgo } from '../core/format.js';
 import { applyWidths, load, memberRow, meter } from '../ui/components.js';
 import { barChart } from '../ui/charts.js';
 import { icon } from '../ui/icons.js';
@@ -32,7 +32,7 @@ if (shell) {
       <section class="card"><h2>Batches</h2>${data.batches ? html`<div id="batches"></div>` : unlock('batch')}</section>
       <section class="card"><h2>Where members work</h2>${data.companies ? html`<div id="companies"></div>` : unlock('company')}</section>
     </div>`);
-  if (data.batches) barChart($('#batches'), data.batches.map((b) => ({ label: `Batch ${b.number}`, value: b.count, key: b.code })), { href: (r) => (r.label === `Batch ${r.key}` ? `batches.html?open=${r.key}` : `directory.html?q=${encodeURIComponent(r.label)}`) });
+  if (data.batches) barChart($('#batches'), data.batches.map((b) => ({ label: [b.program || programOf(b.code), `Batch ${b.number}`].filter(Boolean).join(', '), value: b.count, key: b.code, name: `Batch ${b.number}` })), { href: (r) => (r.name === `Batch ${r.key}` ? `batches.html?open=${r.key}` : `directory.html?q=${encodeURIComponent(r.name)}`) });
   if (data.companies) barChart($('#companies'), data.companies.map((c) => ({ label: c.name, value: c.count })), { href: (r) => `companies.html?open=${encodeURIComponent(r.label)}` });
   applyWidths(main);
 }
