@@ -10,7 +10,7 @@ export const APP = Object.freeze({
   institution: 'Institute of Business Administration (IBA), University of Dhaka',
   /** On the home page and in every footer. privacy.html, terms.html and delete-account.html have the same words. */
   independent: 'An independent site by graduates. Not an official site of IBA or the University of Dhaka.',
-  version: '1.13.0',
+  version: '1.14.0',
   /** True while the simulated backend is in use. Drives every "demo" label in the UI. */
   demo: false,
 });
