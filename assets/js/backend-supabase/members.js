@@ -23,7 +23,7 @@ export async function me() {
     session.clear();
     throw new AppError('Your session has ended. Please log in again.', 'unauthenticated');
   }
-  const member = { ...r.member, visibility: r.visibility, consents: r.consents }, verified = r.status === STATUS.VERIFIED;
+  const member = { ownProgram: '', ...r.member, visibility: r.visibility, consents: r.consents }, verified = r.status === STATUS.VERIFIED;
   const sharing = Object.fromEntries(CATEGORIES.map((c) => [c.key, { on: shares(member, c.key), wanted: r.visibility[c.key] === true, completed: hasCompleted(member, c.key), consentAt: r.consents[c.key] || null }]));
   const done = completion(member);
   await withPhotos([member]);

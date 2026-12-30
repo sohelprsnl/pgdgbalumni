@@ -3,7 +3,7 @@ import { PROGRAMS, ROLE, STATUS_LABEL } from '../config.js';
 import { cvKeys, cvModel } from '../core/cv.js';
 import { EXTRA_KINDS } from '../core/extras.js';
 import { FIELDS, SECTIONS, isFilled } from '../core/fields.js';
-import { AGE_GROUPS, batchKey, batchName, clean, displayValue, parseDate } from '../core/format.js';
+import { AGE_GROUPS, batchKey, batchLabel, clean, displayValue, parseDate } from '../core/format.js';
 import { educationFull, fmtMonth, jobText, jobsFromColumns } from '../core/history.js';
 import { plainKey } from '../core/names.js';
 import { WA, followNumber, waStatus } from '../core/whatsapp.js';
@@ -23,7 +23,7 @@ export async function stats() {
   return {
     ...s, similarNames: all ? Object.entries(all).reduce((n, [kind, list]) => n + similarGroups(kind, list).length, 0) : 0,
     ...(byAge ? { byAge: AGE_GROUPS.map(([key, label]) => ({ key, label, value: byAge[key] || 0 })) } : {}),
-    byBatch: s.byBatch.map((x) => ({ ...x, label: batchName(x.key) })), growth: s.growth.map((x) => ({ ...x, label: month(x.month) })),
+    byBatch: s.byBatch.map((x) => ({ ...x, label: batchLabel({ batchNumber: x.key, program: x.program }) })), growth: s.growth.map((x) => ({ ...x, label: month(x.month) })),
   };
 }
 
@@ -41,7 +41,7 @@ export async function listMembers(filters, page = 1, size = 25) {
 export async function getMember(id) {
   const m = await rpc('admin_member', { p_member: id });
   await withPhotos([m]);
-  return m;
+  return { ownProgram: '', ...m };
 }
 
 /** The database sends only what a CV may show, so hidden details never reach the browser. */

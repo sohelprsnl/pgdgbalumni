@@ -6,7 +6,7 @@
  * that is not saved until the step is finished.
  */
 import { STATUS, TERMS } from '../config.js';
-import { BATCH_HELP, checkField, clean, findBatch, isEmail, normEmail, passwordProblem, studentKey } from '../core/format.js';
+import { BATCH_HELP, checkField, clean, findBatch, isEmail, normEmail, passwordProblem, studentKey, tidySection } from '../core/format.js';
 import { AppError, auth, rpc, session, stopOn, toBlob, toSession, upload } from './client.js';
 
 const tickets = new Map();
@@ -107,6 +107,10 @@ export async function register(form) {
   // A batch that is not in the list is accepted. It waits with the request until an administrator approves the person.
   const batch = findBatch((await publicOptions()).batches.map((b) => b.number), form.batchNumber);
   if (!batch) errors.batchNumber = clean(form.batchNumber) ? BATCH_HELP : 'This is required';
+  // The database uses the batch code that already holds it, such as B3S2.
+  const section = form.program === 'SEIP' ? tidySection(form.section) : '';
+  if (!form.program) errors.program = 'This is required';
+  if (form.program === 'SEIP' && !section) errors.section = 'This is required';
   const student = checkField('rollNumber', form.studentId);
   if (student.error) errors.studentId = student.error;
   const pw = passwordProblem(form.password);
@@ -117,7 +121,7 @@ export async function register(form) {
   stopOn(errors);
 
   // Kept with the login until the email is verified, so the person can also finish on another day or device.
-  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: batch.number, program: form.program || '', studentId: student.value || '', terms: TERMS.version };
+  const registration = { fullName: values.fullName, mobile: values.mobile, batchNumber: batch.number, program: form.program, section, studentId: student.value || '', terms: TERMS.version };
   const user = await auth('signup', { email: values.email, password: form.password, data: { registration } });
   // The email has a login already, for example from a claim that found no profile. A code shows that it is the same person.
   // Then a login without a profile goes on with this registration, and someone with a profile is simply logged in.
@@ -132,7 +136,8 @@ async function finishRegistration(s, form) {
   if (form.password) await setPassword(token, { password: form.password });
   if (form.idCard) await sendCard(s, form.idCard, token);
   try {
-    await rpc('register_profile', { p_name: form.fullName, p_mobile: form.mobile, p_batch: String(form.batchNumber), p_program: form.program || null, p_student_id: form.studentId || null }, { token });
+    // No section at all: a registration that began before version 1.14.0. The database lets it finish.
+    await rpc('register_profile', { p_name: form.fullName, p_mobile: form.mobile, p_batch: String(form.batchNumber), p_program: form.program || null, p_student_id: form.studentId || null, p_section: form.section ?? null }, { token });
   } catch (e) {
     if (e.code !== 'duplicate') throw e;
     await rpc('claim_profile', {}, { token }); // the verified email belongs to a record that is waiting: it is the same person
