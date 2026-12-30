@@ -3,7 +3,7 @@
  * Input is always a list of projected views, so a hidden value cannot match,
  * be counted, or influence the order of results.
  */
-import { batchKey, batchName, batchParts, compareBatch, compareName, fold, lower } from '../core/format.js';
+import { batchKey, batchLabel, batchName, batchParts, classOf, tidySection, compareBatch, compareName, fold, lower } from '../core/format.js';
 import { isFilled } from '../core/fields.js';
 import { plainKey, titleHas } from '../core/names.js';
 
@@ -31,7 +31,7 @@ function haystack(v) {
   for (const e of [...(v.specialSkills || []), ...(v.projects || []), ...(v.certificates || [])]) parts.push(e.name, ...(e.skills || []));
   for (const j of v.moreJobs || []) parts.push(j.company, j.designation);
   for (const c of [v.company, ...(v.moreJobs || []).map((j) => j.company)]) if (c) parts.push(plainKey(c)); // "hameem" finds Ha-Meem Group
-  if (isFilled(v.batchNumber)) parts.push(`batch ${v.batchNumber}`, batchName(v.batchNumber));
+  if (isFilled(v.batchNumber)) parts.push(`batch ${v.batchNumber}`, batchName(v.batchNumber), batchLabel(v));
   return fold(parts.join(' \n '));
 }
 
@@ -41,13 +41,12 @@ export function searchViews(views, filters = {}, limits) {
 
   // "batch 1" must not also match batch 10, so an explicit batch is taken out and compared exactly.
   // "batch 1" and "batch b1" find every section of batch 1, "batch 1 section 2" only that one.
-  const batchMatch = /\bbatch\s*([a-z]*\d[a-z0-9]*)\b(?:,?\s*section\s*(\d+))?/.exec(query);
+  const batchMatch = /\bbatch\s*([a-z]*\d[a-z0-9]*)\b(?:,?\s*section\s*(\d+|[a-z])\b)?/.exec(query);
   if (batchMatch) {
-    const code = batchKey(batchMatch[1]), section = Number(batchMatch[2]);
+    const code = batchKey(batchMatch[1]), section = tidySection(batchMatch[2]);
     list = list.filter((v) => {
       const p = batchParts(v.batchNumber);
-      if (!p) return v.batchNumber === code && !section;
-      return section ? (code === p.batch || code === `B${p.batch}`) && p.section === section : [v.batchNumber, p.batch, `B${p.batch}`].includes(code);
+      return (p ? [v.batchNumber, p.batch, `B${p.batch}`].includes(code) : v.batchNumber === code) && (!section || classOf(v).section === section);
     });
     query = lower(query.replace(batchMatch[0], ' '));
   }
