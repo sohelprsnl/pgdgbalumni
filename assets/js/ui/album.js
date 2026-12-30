@@ -1,12 +1,12 @@
 /** Album tiles for the home page and the gallery, and the full-screen photo viewer. */
 import { GALLERY_TYPES } from '../config.js';
-import { fmtDate, inBatch, plural } from '../core/format.js';
+import { batchLabel, fmtDate, plural } from '../core/format.js';
 import { $, html, on, render } from '../core/html.js';
 import { icon } from './icons.js';
 
 export const albumTile = (a) => html`<a class="album" href="gallery.html?album=${encodeURIComponent(a.id)}">
   <span class="album-cover">${a.cover ? html`<img src="${a.cover}" alt="" loading="lazy">` : icon('image')}<span class="album-count">${plural(a.count, 'photo')}</span></span>
-  <span class="album-text"><strong>${a.title}</strong><span class="muted small">${fmtDate(a.date)}, ${a.batchNumber ? inBatch(a.batchNumber) : 'several batches'}</span><span class="muted small">${GALLERY_TYPES[a.type]}</span></span></a>`;
+  <span class="album-text"><strong>${a.title}</strong><span class="muted small">${fmtDate(a.date)}, ${batchLabel(a) || 'several batches'}</span><span class="muted small">${GALLERY_TYPES[a.type]}</span></span></a>`;
 
 export const photoAlt = (album, i, total) => `${album}, photo ${i + 1} of ${total}`;
 

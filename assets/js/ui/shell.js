@@ -61,7 +61,7 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="index.html">${brand()}</a>
       <nav aria-label="Main">${items.map(link)}</nav>
-      <div class="sidebar-foot"><button class="nav-link" data-logout>${icon('logout')}<span>Log out</span></button></div>
+      <div class="sidebar-foot"><p class="made-by"><a href="index.html#made">Made by ${MAKERS.map((m) => m.name).join(' and ')}</a></p><button class="nav-link" data-logout>${icon('logout')}<span>Log out</span></button></div>
     </aside>
     <div class="scrim" data-menu-close></div>
     <div class="page">
@@ -87,6 +87,7 @@ export async function mountShell({ active, title, needsAdmin = false, allowPendi
   matchMedia('(min-width: 1000px)').addEventListener('change', () => setMenu(false));
   $('[data-menu]').addEventListener('click', () => setMenu(true));
   on(document, 'click', '[data-menu-close]', () => setMenu(false));
+  $('.made-by a').addEventListener('click', () => setMenu(false)); // on the home page itself nothing loads again
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
   on(document, 'submit', 'form[role="search"]', (e, form) => { e.preventDefault(); sessionStorage.setItem(SEARCH, $('input', form).value.trim()); location.href = 'directory.html'; });
   $$('[data-logout]').forEach((b) => b.addEventListener('click', async () => { await api.auth.logout(); location.href = 'login.html'; }));

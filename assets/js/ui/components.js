@@ -1,8 +1,8 @@
 /** Reusable interface parts. */
 import { $, $$, html, on, render } from '../core/html.js';
 import { FIELD } from '../core/fields.js';
-import { batchName, displayValue, initials, inline, plural } from '../core/format.js';
-import { STATUS_LABEL } from '../config.js';
+import { batchLabel, batchName, displayValue, initials, inline, plural } from '../core/format.js';
+import { ROLE, ROLE_LABEL, STATUS_LABEL } from '../config.js';
 import { waLink } from '../core/whatsapp.js';
 import { icon } from './icons.js';
 
@@ -32,16 +32,20 @@ export function headline(v) {
 /** Only a Main Admin receives such profiles. */
 export const claimTag = (v) => (v.unclaimed ? html` <span class="tag">Not claimed yet</span>` : '');
 
+const ROLE_CLASS = { [ROLE.MAIN]: 'main', [ROLE.MODERATOR]: 'mod', [ROLE.ADMIN_MEMBER]: 'adm', [ROLE.MEMBER]: 'mem' };
+/** The role beside a name. In lists only administrators have one, so that they stand out. A profile page shows it for everyone. */
+export const roleTag = (v, always = false) => (ROLE_CLASS[v.role] && (always || v.role !== ROLE.MEMBER) ? html` <span class="role role-${ROLE_CLASS[v.role]}">${v.role === ROLE.MEMBER ? '' : icon('shield')}${ROLE_LABEL[v.role]}</span>` : '');
+
 export function memberCard(v) {
   const place = [v.city, v.country].filter(Boolean).join(', ');
   const chat = waButton(v);
   return html`<div class="member-cell ${chat ? 'has-chat' : ''}"><a class="card member-card" href="${profileHref(v.id)}">
     ${avatar(v, 'lg')}
     <span class="member-main">
-      <strong class="member-name">${v.fullName}${v.isSelf ? html` <span class="tag">You</span>` : ''}${claimTag(v)}</strong>
+      <strong class="member-name">${v.fullName}${roleTag(v)}${v.isSelf ? html` <span class="tag">You</span>` : ''}${claimTag(v)}</strong>
       ${headline(v) ? html`<span class="member-line">${headline(v)}</span>` : ''}
       <span class="member-meta">
-        ${v.batchNumber ? html`<span>${batchName(v.batchNumber)}</span>` : ''}
+        ${v.batchNumber ? html`<span>${batchLabel(v)}</span>` : ''}
         ${v.industry ? html`<span>${v.industry}</span>` : ''}
         ${place ? html`<span>${place}</span>` : ''}
       </span>
@@ -52,7 +56,7 @@ export function memberCard(v) {
 
 export function memberRow(v, extra = '') {
   return html`<li><a class="member-row" href="${profileHref(v.id)}">${avatar(v, 'sm')}
-    <span class="grow"><strong>${v.fullName}</strong>${headline(v) ? html`<span class="muted small block">${headline(v)}</span>` : ''}</span>
+    <span class="grow"><strong>${v.fullName}</strong>${roleTag(v)}${headline(v) ? html`<span class="muted small block">${headline(v)}</span>` : ''}</span>
     ${extra ? html`<span class="muted small nowrap">${extra}</span>` : ''}</a></li>`;
 }
 
@@ -207,7 +211,7 @@ export function fieldInput(name, value, lists) {
   const val = Array.isArray(value) ? value.join(', ') : value ?? '';
   if (f.type === 'textarea') return html`<div class="field field-wide">${label}<textarea id="${id}" name="${name}" rows="4" maxlength="${f.max}">${val}</textarea></div>`;
   if (f.type === 'program') return html`<div class="field">${label}<select id="${id}" name="${name}">${options(lists.shared.program, val, 'Not specified')}</select></div>`;
-  const list = { select: f.options, batch: lists.batches?.map((b) => [b, batchName(b)]) }[f.type];
+  const list = { select: f.options, batch: lists.batches?.map((b) => [b, batchLabel({ batchNumber: b, program: lists.batchInfo?.find((x) => x.number === b)?.program })]) }[f.type];
   if (list) return html`<div class="field">${label}<select id="${id}" name="${name}">${options(list, val, f.blank || 'Not specified')}</select></div>`;
   const type = { number: 'number', date: 'date', email: 'email', tel: 'tel', url: 'url' }[f.type] || 'text';
   return html`<div class="field ${f.type === 'tags' ? 'field-wide' : ''}">${label}
