@@ -2,7 +2,7 @@
 import { api } from '../../api.js';
 import { ADMIN_LEVELS, LOCAL_CHECK, ROLE, ROLE_GUIDE, ROLE_LABEL } from '../../config.js';
 import { fileDate, saveFile } from '../../core/download.js';
-import { batchName, fmtDate, fmtDateTime, plural } from '../../core/format.js';
+import { batchLabel, fmtDate, fmtDateTime, plural } from '../../core/format.js';
 import { $, debounce, html, on, render } from '../../core/html.js';
 import { confirmBox, dialog, empty, onSubmit, options, run, statusBadge, toast } from '../../ui/components.js';
 import { icon } from '../../ui/icons.js';
@@ -20,7 +20,7 @@ const findPerson = (fixed) => dialog({
       const q = last = e.target.value, r = q.trim() ? await api.admin.findPeople(q) : null;
       if (q !== last) return; // a newer search is on its way
       items = r?.items || [];
-      render($('#r-found', d), !r ? '' : items.length ? html`<ul class="list">${items.map((u) => html`<li class="split"><span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${[u.memberNo, u.batchNumber && batchName(u.batchNumber), u.company].filter(Boolean).join(', ')}</span><span class="small block">${u.role !== ROLE.MEMBER ? `Is ${ROLE_LABEL[u.role]} now` : u.planned ? `Chosen as ${ROLE_LABEL[u.planned]}, waiting` : u.approved ? 'Has a login' : 'No approved login yet'}</span></span>${u.isOwner ? html`<span class="tag tag-blue">Owner</span>` : fixed.has(u.memberId) ? '' : html`<button class="btn btn-sm btn-primary" data-person="${u.memberId}" aria-label="Choose ${u.fullName}">Choose</button>`}</li>`)}</ul>${r.total > items.length ? html`<p class="muted small">${r.total - items.length} more. Type more of the name, or add the batch.</p>` : ''}`
+      render($('#r-found', d), !r ? '' : items.length ? html`<ul class="list">${items.map((u) => html`<li class="split"><span><strong>${u.fullName}</strong>${u.isMe ? html` <span class="tag">You</span>` : ''}<span class="muted small block">${[u.memberNo, batchLabel(u), u.company].filter(Boolean).join(', ')}</span><span class="small block">${u.role !== ROLE.MEMBER ? `Is ${ROLE_LABEL[u.role]} now` : u.planned ? `Chosen as ${ROLE_LABEL[u.planned]}, waiting` : u.approved ? 'Has a login' : 'No approved login yet'}</span></span>${u.isOwner ? html`<span class="tag tag-blue">Owner</span>` : fixed.has(u.memberId) ? '' : html`<button class="btn btn-sm btn-primary" data-person="${u.memberId}" aria-label="Choose ${u.fullName}">Choose</button>`}</li>`)}</ul>${r.total > items.length ? html`<p class="muted small">${r.total - items.length} more. Type more of the name, or add the batch.</p>` : ''}`
         : html`<p class="muted">Nobody found. Check the spelling, or add the person under <a href="#members" data-close>Members</a> first.</p>`);
     }), 200));
     on(d, 'click', '[data-person]', (e, b) => close(items.find((x) => x.memberId === b.dataset.person)));
@@ -49,7 +49,7 @@ export async function rolesTab(el, params, me) {
   const buttons = (u) => (mayChange(u) ? html`<span class="actions"><button class="btn btn-sm" data-choose="${u.memberId}">Change role</button><button class="btn btn-sm btn-danger-text" data-remove="${u.memberId}">Remove role</button></span>`
     : html`<span class="muted small">${u.isOwner ? 'Nobody can change or remove the owner' : u.isProtected ? 'Nobody can change or remove this account' : 'Only the owner and a protected Main Admin can change this'}</span>`);
   const waiting = () => html`<section class="card"><h2>Waiting <span class="tag">${planned.length}</span></h2><p class="muted small">These people have no admin rights yet. When someone has claimed the profile, make sure it really is that person, for example with a phone call, and then confirm.</p>
-    <ul class="list">${planned.map((p) => html`<li class="split"><span><strong>${p.fullName}</strong> <span class="tag tag-blue">${ROLE_LABEL[p.role]}</span><span class="muted small block">${[p.memberNo, p.batchNumber && batchName(p.batchNumber), `chosen by ${p.by} on ${fmtDate(p.at)}`].filter(Boolean).join(', ')}</span><span class="small block">${p.ready ? `Has a login now: ${p.email}` : p.status === 'unclaimed' ? 'Has not claimed the profile yet' : 'Registration is not approved yet'}</span></span>
+    <ul class="list">${planned.map((p) => html`<li class="split"><span><strong>${p.fullName}</strong> <span class="tag tag-blue">${ROLE_LABEL[p.role]}</span><span class="muted small block">${[p.memberNo, batchLabel(p), `chosen by ${p.by} on ${fmtDate(p.at)}`].filter(Boolean).join(', ')}</span><span class="small block">${p.ready ? `Has a login now: ${p.email}` : p.status === 'unclaimed' ? 'Has not claimed the profile yet' : 'Registration is not approved yet'}</span></span>
       <span class="actions">${p.ready ? html`<button class="btn btn-sm btn-primary" data-confirm="${p.memberId}">Confirm</button>` : html`<button class="btn btn-sm" data-plan="${p.memberId}">Change role</button>`}<button class="btn btn-sm btn-danger-text" data-unplan="${p.memberId}">Remove</button></span></li>`)}</ul></section>`;
   const draw = () => {
     render($('#r-list', el), html`${planned.length ? waiting() : ''}${users.filter((u) => u.role === ROLE.MAIN).length < 2 ? html`<p class="notice"><strong>There is only one Main Admin.</strong> Add a second one, so that the network does not depend on one person.</p>` : ''}${ADMIN_LEVELS.map((level) => {
@@ -122,7 +122,7 @@ export async function settingsTab(el) {
   const batches = async (chosen = '') => {
     const data = await api.admin.listBatches(), open = data.batches.filter(isIncomplete);
     render($('[data-batches]', el), html`<h2>Batch information</h2><p>Fill in the program, session and dates of a batch once. They then apply to everyone in it, and appear by themselves when someone chooses that batch.</p>
-      <div class="form-grid"><div class="field"><label for="s-batch">Batch</label><select id="s-batch">${options(data.batches.map((b) => [b.id, `${batchName(b.number)}${isIncomplete(b) ? ' (not complete)' : ''}`]), chosen, 'Choose a batch')}</select></div></div>
+      <div class="form-grid"><div class="field"><label for="s-batch">Batch</label><select id="s-batch">${options(data.batches.map((b) => [b.id, `${batchLabel({ batchNumber: b.number, program: b.program })}${isIncomplete(b) ? ' (not complete)' : ''}`]), chosen, 'Choose a batch')}</select></div></div>
       <p class="muted small">${open.length ? `${open.length} of ${data.batches.length} batches are not complete yet.` : 'Every batch is complete.'} See them all under <a href="#batches">Batches</a>.</p>`);
     $('#s-batch', el).addEventListener('change', async (e) => {
       const b = data.batches.find((x) => x.id === e.target.value);

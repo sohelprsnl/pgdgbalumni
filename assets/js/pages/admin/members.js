@@ -4,7 +4,7 @@ import { fileDate, saveFile } from '../../core/download.js';
 import { ACHIEVEMENTS } from '../../core/extras.js';
 import { FIELDS, SECTIONS, SECTION_TITLE } from '../../core/fields.js';
 import { departmentGroups, designationGroups } from '../../core/choices.js';
-import { AGE_GROUPS, batchName, displayValue, fmtDateTime, plural } from '../../core/format.js';
+import { AGE_GROUPS, batchLabel, batchName, displayValue, fmtDateTime, plural } from '../../core/format.js';
 import { $, debounce, html, on, render } from '../../core/html.js';
 import { WA, waStatus } from '../../core/whatsapp.js';
 import { buildXlsx } from '../../core/xlsx.js';
@@ -93,7 +93,7 @@ export async function membersTab(el, params, me) {
       <div class="field"><label for="m-q">Search</label><input id="m-q" name="q" type="search" value="${filters.q}" placeholder="Name, ID, phone" title="Name, ID, roll, email, mobile or company"></div>
       <div class="field"><label for="m-status">Status</label><select id="m-status" name="status">${options(status, filters.status, 'All')}</select></div>
       <div class="field"><label for="m-program">Program</label><select id="m-program" name="program">${options(lists.shared.program, filters.program, 'All')}</select></div>
-      <div class="field"><label for="m-batch">Batch</label><select id="m-batch" name="batch">${options(lists.batches.map((b) => [b, batchName(b)]), filters.batch, 'All')}</select></div>
+      <div class="field"><label for="m-batch">Batch</label><select id="m-batch" name="batch">${options(lists.batches.map((b) => [b, batchLabel({ batchNumber: b, program: lists.batchInfo.find((x) => x.number === b)?.program })]), filters.batch, 'All')}</select></div>
       <div class="field"><label for="m-company">Company</label><select id="m-company" name="company">${addableOptions(lists.shared.company, filters.company, 'All')}</select></div>
       <div class="field"><label for="m-designation">Designation</label><select id="m-designation" name="designation">${groupedOptions(designationGroups(lists), filters.designation, 'All')}</select></div>
       <div class="field"><label for="m-industry">Industry</label><select id="m-industry" name="industry">${addableOptions(lists.shared.industry, filters.industry, 'All')}</select></div>
@@ -116,7 +116,7 @@ export async function membersTab(el, params, me) {
     $('[data-clear]', el).hidden = !FILTERS.some((k) => filters[k]);
     render($('#m-list', el), r.total ? html`<div class="card table-scroll"><table class="stack"><thead><tr><th>Member</th><th>Batch</th>${ages ? html`<th>Age</th>` : ''}<th>Contact</th><th>Status</th><th>Profile</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
       ${r.items.map((m) => html`<tr><td data-label="Member"><span class="who">${avatar(m, 'sm')}<span><strong>${m.fullName}</strong><span class="muted small block">${m.memberNo}${m.company ? `, ${m.company}` : ''}</span></span></span></td>
-        <td data-label="Batch">${m.batchNumber || (m.newBatch ? html`${m.newBatch} <span class="tag tag-blue">New batch</span>` : 'None')}</td>${ages ? html`<td data-label="Age">${m.age === '' ? html`<span class="muted small">Not given</span>` : m.age}</td>` : ''}<td data-label="Contact"><span class="small">${m.email || 'No email'}<br>${m.mobile || 'No mobile'}</span>${whatsApp(m)}</td>
+        <td data-label="Batch">${batchLabel(m) || (m.newBatch ? html`${m.newBatch} <span class="tag tag-blue">New batch</span>` : 'None')}</td>${ages ? html`<td data-label="Age">${m.age === '' ? html`<span class="muted small">Not given</span>` : m.age}</td>` : ''}<td data-label="Contact"><span class="small">${m.email || 'No email'}<br>${m.mobile || 'No mobile'}</span>${whatsApp(m)}</td>
         <td data-label="Status">${statusBadge(m.status)}${m.role && m.role !== 'member' ? html` <span class="tag tag-blue">${m.isOwner ? 'Owner, ' : m.isProtected ? 'Protected, ' : ''}${ROLE_LABEL[m.role]}</span>` : ''}</td><td data-label="Profile">${m.percent}%</td>
         <td class="row-actions wrap">${m.canCompare && can('source') ? html`<button class="btn btn-sm" data-compare="${m.id}">Compare</button>` : ''}${m.canEdit ? html`<button class="btn btn-sm" data-edit="${m.id}">Edit</button>` : html`<button class="btn btn-sm" data-view="${m.id}">View</button>`} ${can('members') ? html`<button class="btn btn-sm" data-cv="${m.id}" title="Print, PDF or Word">CV</button>` : ''}
           ${m.status === 'pending_approval' ? html`<a class="btn btn-sm" href="#requests">Check ID card</a>` : ''}

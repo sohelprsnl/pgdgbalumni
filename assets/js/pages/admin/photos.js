@@ -1,7 +1,7 @@
 /** Photo requests that wait for a check, and the albums of the gallery. */
 import { api } from '../../api.js';
 import { GALLERY_TYPES } from '../../config.js';
-import { batchName, fmtDate, plural } from '../../core/format.js';
+import { batchLabel, fmtDate, plural } from '../../core/format.js';
 import { $, html, on, render } from '../../core/html.js';
 import { openViewer } from '../../ui/album.js';
 import { confirmBox, dialog, empty, onSubmit, options, run, toast } from '../../ui/components.js';
@@ -9,7 +9,7 @@ import { confirmBox, dialog, empty, onSubmit, options, run, toast } from '../../
 const albumFields = (a, batches) => html`<div class="field field-wide"><label for="a-title">Album name</label><input id="a-title" name="title" maxlength="90" value="${a.title}"></div>
   <div class="field"><label for="a-type">Kind</label><select id="a-type" name="type">${options(Object.entries(GALLERY_TYPES), a.type)}</select></div>
   <div class="field"><label for="a-date">Day of the event</label><input id="a-date" name="date" type="date" value="${a.date}"></div>
-  <div class="field"><label for="a-batch">Batch</label><select id="a-batch" name="batchNumber">${options(batches.map((b) => [b, batchName(b)]), a.batchNumber, 'More than one batch')}</select></div>`;
+  <div class="field"><label for="a-batch">Batch</label><select id="a-batch" name="batchNumber">${options(batches.map((b) => [b, batchLabel({ batchNumber: b })]), a.batchNumber, 'More than one batch')}</select></div>`;
 
 export async function photosTab(el) {
   let data;

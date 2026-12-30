@@ -2,7 +2,7 @@
 import { api } from '../../api.js';
 import { LIMITS } from '../../config.js';
 import { FIELD } from '../../core/fields.js';
-import { BATCH_HELP, batchName, displayValue, fmtDate, inBatch } from '../../core/format.js';
+import { BATCH_HELP, batchLabel, batchName, displayValue, fmtDate } from '../../core/format.js';
 import { $, html, on, render } from '../../core/html.js';
 import { batchInput, sectionNote, watchBatch } from '../../ui/batch.js';
 import { confirmBox, dialog, empty, onSubmit, options, pager, run, statusBadge, toast } from '../../ui/components.js';
@@ -26,7 +26,7 @@ const askAgain = (r, first) => dialog({
 function matchList(matches, canJoin) {
   if (!matches.length) return '';
   const free = matches.some((x) => x.free);
-  const facts = (x) => html`<dl class="mini">${[['Member ID', x.memberNo], ['Student ID', x.rollNumber], ['Batch', x.batchNumber], ['Mobile', x.mobile], ['Email', x.email], ['Company', x.company]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'None'}</dd></div>`)}</dl>`;
+  const facts = (x) => html`<dl class="mini">${[['Member ID', x.memberNo], ['Student ID', x.rollNumber], ['Batch', batchLabel(x)], ['Mobile', x.mobile], ['Email', x.email], ['Company', x.company]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'None'}</dd></div>`)}</dl>`;
   return html`<fieldset class="matches"><legend>Is this person already in the records?</legend>
     <p class="muted small">Compare the details with the ID card. ${free && canJoin ? 'If you choose a record, its details and member ID go to the new login, and the double record is removed. This cannot be undone.' : ''}${free && !canJoin ? 'Only a Moderator or Main Admin can join records. If one of these is the same person, leave the request to them.' : ''}</p>
     ${matches.map((x) => { const head = html`<strong>${x.fullName}</strong> ${statusBadge(x.status)} ${x.reasons.map((t) => html`<span class="tag tag-blue">${t}</span> `)}`; return html`<div class="match">${x.free && canJoin ? html`<label class="check"><input type="radio" name="same" value="${x.id}"><span>${head}</span></label>` : html`<p>${head}</p>`}${facts(x)}${x.free ? '' : html`<p class="small">This one cannot be joined, because it has a login or waits for approval itself. If it is the same person, cancel this request. The person can use “Forgot your password?”.</p>`}</div>`; })}
@@ -36,7 +36,7 @@ function matchList(matches, canJoin) {
 /** Shows the ID card next to what the person entered. Resolves to { batchNumber, joinId } for an approval, 'ask' or null. */
 async function checkCard(r) {
   const { image, at, member, batches, matches = [], canJoin } = await api.admin.reviewRegistration(r.id);
-  const rows = ['fullName', 'rollNumber', 'session', 'program', 'personalEmail', 'mobile'].filter((f) => member[f]);
+  const rows = ['fullName', 'rollNumber', 'program', 'section', 'session', 'personalEmail', 'mobile'].filter((f) => member[f]);
   return dialog({
     title: `Check the ID card of ${member.fullName}`, wide: true,
     body: html`<form novalidate><div class="card-check"><img src="${image}" alt="ID card photo sent by ${member.fullName}"><div><h3>Entered at registration</h3><dl class="facts">${rows.map((f) => html`<div><dt>${f === 'rollNumber' ? 'Student ID' : FIELD[f].label}</dt><dd>${displayValue(f, member[f])}</dd></div>`)}</dl>${batchInput(batches, member.batchNumber)}<div class="hint batch-note" data-batch-note aria-live="polite"></div><p class="muted small">Photo sent on ${fmtDate(at)}</p></div></div>
@@ -64,7 +64,7 @@ async function checkCard(r) {
 /** Welcome emails to approved people, only when one waits or failed. */
 function welcomeLine(s) {
   const waits = s?.welcomeWaiting || 0, failed = s?.welcomeFailed || [];
-  return html`${failed.length ? html`<p class="notice"><strong>The welcome email did not reach: ${failed.join(', ')}.</strong> Please tell them, for example by phone or WhatsApp, that they can log in now.</p>` : ''}${waits ? html`<p class="muted small">${waits === 1 ? '1 welcome email is' : `${waits} welcome emails are`} still waiting and will be sent automatically.</p>` : ''}`;
+  return html`${failed.length ? html`<p class="notice"><strong>The welcome email did not reach: ${failed.join(', ')}.</strong> Please tell them, for example by phone or WhatsApp, that they were approved.</p>` : ''}${waits ? html`<p class="muted small">${waits === 1 ? '1 welcome email is' : `${waits} welcome emails are`} still waiting and will be sent automatically.</p>` : ''}`;
 }
 
 /** One line about the emails for new requests. */
@@ -77,7 +77,7 @@ function noticeLine(s) {
 /** `params` comes from the buttons in the email to administrators: request=<id>&do=confirm or do=cancel. They only open the request. The decision is always a press on this page. */
 export async function requestsTab(el, params) {
   let data, page = 1, emailsOn = false;
-  const facts = (x) => [['Batch', x.batchNumber && batchName(x.batchNumber)], ['Student ID', x.studentId], ['Email', x.contact], ['Mobile', x.mobile], ['Message', x.message], ['ID card', x.type === 'registration' && x.canReopen && (x.photoUntil ? `Photo is kept until ${fmtDate(x.photoUntil)}` : 'No photo any more')], ['Asked on', fmtDate(x.createdAt)], ['Cancelled on', x.closedAt && `${fmtDate(x.closedAt)}${x.closedBy ? ` by ${x.closedBy}` : ''}`]].filter(([, v]) => v);
+  const facts = (x) => [['Batch', batchLabel(x)], ['Student ID', x.studentId], ['Email', x.contact], ['Mobile', x.mobile], ['Message', x.message], ['ID card', x.type === 'registration' && x.canReopen && (x.photoUntil ? `Photo is kept until ${fmtDate(x.photoUntil)}` : 'No photo any more')], ['Asked on', fmtDate(x.createdAt)], ['Cancelled on', x.closedAt && `${fmtDate(x.closedAt)}${x.closedBy ? ` by ${x.closedBy}` : ''}`]].filter(([, v]) => v);
   const past = (x) => html`<li><strong>${x.name}</strong> <span class="tag tag-blue">${TYPE[x.type]}</span>${x.type === 'registration' && x.memberStatus === 'verified' ? html` <span class="tag">Is a member now</span>` : ''}<dl class="mini">${facts(x).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
     <div class="actions past-actions">${x.canReopen ? html`<button class="btn btn-primary" data-reopen="${x.id}">Reconfirm</button>` : ''}${x.canRemove ? html`<button class="btn" data-forget="${x.id}">Remove from this list</button>` : ''}</div></li>`;
   let cancelled = [];
@@ -95,7 +95,7 @@ export async function requestsTab(el, params) {
     emailsOn = notice?.on === true;
     const handled = data.closed.filter((r) => r.status === 'approved');
     const card = (r) => html`<li class="card request"><div class="grow"><span class="tag tag-blue">${TYPE[r.type]}</span><h2>${r.name}</h2>
-      <p class="muted small">${r.newBatch ? html`<span class="tag tag-blue">New batch</span> ` : ''}${r.matches ? html`<span class="tag tag-blue">Possible existing record</span> ` : ''}${r.batchNumber ? `${batchName(r.batchNumber)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'deletion' && !r.memberId ? html`<p class="small">Sent without a login. Confirm the identity first, then choose the record.</p>` : ''}${r.photos ? html`<p class="small">Also delete the photos this member sent (${r.photoCount} in the gallery).</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
+      <p class="muted small">${r.newBatch ? html`<span class="tag tag-blue">New batch</span> ` : ''}${r.matches ? html`<span class="tag tag-blue">Possible existing record</span> ` : ''}${r.batchNumber ? `${batchLabel(r)}, ` : ''}${r.contact}, ${fmtDate(r.createdAt)}</p>${r.message ? html`<p>${r.message}</p>` : ''}${r.type === 'deletion' && !r.memberId ? html`<p class="small">Sent without a login. Confirm the identity first, then choose the record.</p>` : ''}${r.photos ? html`<p class="small">Also delete the photos this member sent (${r.photoCount} in the gallery).</p>` : ''}${r.type === 'registration' && !r.hasCard ? html`<p class="small">${r.note ? `Asked for a new photo on ${fmtDate(r.askedAt)}: ${r.note}` : 'Waiting for the ID card photo. The person can add it after logging in.'}</p>` : ''}</div>
       <div class="actions"><button class="btn" data-decline="${r.id}">Cancel request</button><button class="btn ${r.type === 'deletion' ? 'btn-danger' : 'btn-primary'}" data-approve="${r.id}" ${r.type === 'registration' && !r.hasCard ? html`disabled` : ''}>${APPROVE[r.type]}</button></div></li>`;
     render(el, html`<div id="from-email" role="status"></div>${noticeLine(notice)}${welcomeLine(notice)}${data.open.length ? html`<ul class="plain">${data.open.map(card)}</ul>` : empty('No open requests', 'New registrations, claim requests and deletion requests appear here.')}
       <section id="cancelled"></section>
@@ -111,7 +111,7 @@ export async function requestsTab(el, params) {
     await draw();
   });
   const cancel = async (b, r) => {
-    const who = [r.batchNumber && batchName(r.batchNumber), r.contact].filter(Boolean).join(', ');
+    const who = [batchLabel(r), r.contact].filter(Boolean).join(', ');
     if (await confirmBox({ title: `Cancel the request of ${r.name}?`, text: `${TYPE[r.type]}, ${who}. ${r.type !== 'registration' ? 'Nothing changes in the records. Tell the person why, if you can reach them.' : `The person cannot log in. The ID card photo is kept for ${LIMITS.idCardKeepDays} days, and you can reconfirm with it in that time.`} The request moves to Cancelled requests.`, action: 'Cancel request', back: 'Keep it open', danger: true })) await act(b, r.id, false);
   };
   const approve = async (b, r, again = false) => {
@@ -125,7 +125,7 @@ export async function requestsTab(el, params) {
       const record = await dialog({
         title: 'Delete a record',
         body: html`<form novalidate><p>${r.name} asked for this without a login. Confirm the identity outside this app first, for example with a call to the number in the record.</p>
-          <div class="field"><label for="memberId">Record</label><select id="memberId" name="memberId">${options(data.everyone.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), '', 'Choose a record')}</select></div>
+          <div class="field"><label for="memberId">Record</label><select id="memberId" name="memberId">${options(data.everyone.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${batchLabel(m)}, ` : ''}${m.memberNo}`]), '', 'Choose a record')}</select></div>
           <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
           <p class="small muted">The profile and login are removed permanently. ${EXCEL}</p>
           <div class="actions"><button type="button" class="btn" data-close>Back</button><button class="btn btn-danger">Delete permanently</button></div></form>`,
@@ -143,7 +143,7 @@ export async function requestsTab(el, params) {
     const memberId = await dialog({
       title: 'Connect a profile',
       body: html`<form novalidate><p>Confirm the identity of ${r.name} outside this app first, for example against the certificate and the batch list.</p>
-        <div class="field"><label for="memberId">Unclaimed profile</label><select id="memberId" name="memberId">${options(data.unclaimed.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${inBatch(m.batchNumber)}, ` : ''}${m.memberNo}`]), data.unclaimed.find((m) => m.fullName === r.name)?.id, 'Choose a profile')}</select></div>
+        <div class="field"><label for="memberId">Unclaimed profile</label><select id="memberId" name="memberId">${options(data.unclaimed.map((m) => [m.id, `${m.fullName}, ${m.batchNumber ? `${batchLabel(m)}, ` : ''}${m.memberNo}`]), data.unclaimed.find((m) => m.fullName === r.name)?.id, 'Choose a profile')}</select></div>
         <label class="check"><input type="checkbox" name="checked" value="1"><span>I have confirmed this person's identity.</span></label>
         <p class="small muted">The profile's email becomes ${r.contact}. The member then claims it with a code sent to that address.</p>
         <div class="actions"><button type="button" class="btn" data-close>Back</button><button class="btn btn-primary">Connect profile</button></div></form>`,
@@ -185,7 +185,7 @@ export async function requestsTab(el, params) {
 }
 
 export async function duplicatesTab(el) {
-  const side = (m, other) => html`<div class="dup-side"><strong>${m.fullName}</strong> ${statusBadge(m.status)}<dl class="mini"><div><dt>ID</dt><dd>${m.memberNo}</dd></div><div><dt>Batch</dt><dd>${m.batchNumber || 'None'}</dd></div><div><dt>Company</dt><dd>${m.company || 'None'}</dd></div><div><dt>Email</dt><dd>${m.email || 'None'}</dd></div><div><dt>Mobile</dt><dd>${m.mobile || 'None'}</dd></div><div><dt>Completion</dt><dd>${m.percent}%</dd></div></dl>
+  const side = (m, other) => html`<div class="dup-side"><strong>${m.fullName}</strong> ${statusBadge(m.status)}<dl class="mini"><div><dt>ID</dt><dd>${m.memberNo}</dd></div><div><dt>Batch</dt><dd>${batchLabel(m) || 'None'}</dd></div><div><dt>Company</dt><dd>${m.company || 'None'}</dd></div><div><dt>Email</dt><dd>${m.email || 'None'}</dd></div><div><dt>Mobile</dt><dd>${m.mobile || 'None'}</dd></div><div><dt>Completion</dt><dd>${m.percent}%</dd></div></dl>
     <button class="btn btn-sm btn-primary" data-keep="${m.id}" data-drop="${other.id}" data-no="${m.memberNo}" data-other="${other.memberNo}">Keep this one</button></div>`;
   const draw = async () => {
     const pairs = await api.admin.duplicates();
