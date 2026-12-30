@@ -124,6 +124,8 @@ input[readonly] { background: var(--grey) !important; }
 .sidebar .brand { padding: 0 18px; }
 .menu-open { overflow: hidden; }
 .sidebar-foot { margin-top: auto; }
+.made-by { margin: 0 0 6px; padding: 12px 18px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; line-height: 1.5; }
+.made-by a { color: var(--muted); }
 .menu-open .sidebar { transform: none; visibility: visible; }
 .scrim { display: none; position: fixed; inset: 0; z-index: 35; background: rgb(20 45 80 / 0.45); }
 .menu-open .scrim { display: block; }
@@ -165,6 +167,13 @@ a.stat:hover strong { color: var(--blue-dark); }
 a.card:not(.stat):hover { border-color: var(--blue); }
 .tag { display: inline-block; padding: 2px 9px; border-radius: 3px; background: var(--grey); font-size: 0.875rem; font-weight: 500; }
 .tag-blue { background: var(--blue-soft); color: var(--blue-dark); }
+.role { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 3px; font: 600 0.8125rem/1.5 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+.role .icon { width: 14px; height: 14px; }
+.role-main { background: var(--navy); color: var(--white); }
+.role-mod { background: var(--blue-dark); color: var(--white); }
+.role-adm { background: var(--blue-soft); color: var(--blue-dark); }
+.role-mem { padding-left: 9px; background: var(--grey); color: var(--muted); }
+h1 .role { font-size: 0.875rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { display: inline-block; padding: 3px 9px; border-radius: 3px; background: var(--grey); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
 .badge-verified, .badge-ready { background: var(--green-soft); color: var(--green); }
@@ -516,7 +525,7 @@ summary { cursor: pointer; }
 .report-photo { width: 120px; height: 90px; border-radius: var(--radius); object-fit: cover; }
 .home-part { display: grid; gap: 16px; padding-top: 18px; }
 .home-part > * { min-width: 0; }
-.home-part h2 { font-size: 1.375rem; }
+.home-part h2 { font-size: 1.375rem; scroll-margin-top: calc(var(--bar) + 12px); }
 .home-part + .home-part { border-top: 1px solid var(--line); }
 .plain-part { display: grid; gap: 8px; align-content: start; }
 .uses { display: grid; gap: 18px; }
@@ -524,6 +533,10 @@ summary { cursor: pointer; }
 .uses dd { max-width: 52ch; }
 .lead { max-width: 68ch; font-size: 1.125rem; }
 .home-part > p { max-width: 68ch; }
+.makers { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.makers li { display: grid; gap: 2px; justify-items: start; padding-left: 14px; border-left: 3px solid var(--blue); }
+.makers strong { font-size: 1.125rem; }
+@media (min-width: 700px) { .makers { grid-template-columns: 1fr 1fr; } }
 .facts-row { display: grid; gap: 14px; }
 .facts-row div { display: flex; flex-direction: column; padding-left: 14px; border-left: 4px solid var(--blue); }
 .facts-row dd { font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
