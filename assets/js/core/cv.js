@@ -4,7 +4,7 @@
  */
 import { CV_PROJECTS, CV_SITES, extraParts, skillText, skillsByGroup } from './extras.js';
 import { CATEGORY, isFilled } from './fields.js';
-import { batchName, displayValue } from './format.js';
+import { batchLabel, displayValue } from './format.js';
 import { boardText, jobPeriod, resultText, withoutResults } from './history.js';
 import { shortUrl as web } from './url.js';
 
@@ -33,7 +33,7 @@ export function cvModel(m, keys) {
   const years = has('academicDates') ? [...new Set([m.startDate, m.completionDate].filter(Boolean).map((d) => d.slice(0, 4)))].join(' to ') : '';
   const course = has('batch') && m.batchNumber ? [{
     title: 'Post Graduate Diploma in Garment Business (PGD-GB)', when: years,
-    lines: [take('academicDates', m.institution), join([batchName(m.batchNumber), take('cgpa', m.cgpa) !== '' && `CGPA ${displayValue('cgpa', m.cgpa)} out of 4`])].filter(Boolean),
+    lines: [take('academicDates', m.institution), join([batchLabel(m), take('cgpa', m.cgpa) !== '' && `CGPA ${displayValue('cgpa', m.cgpa)} out of 4`])].filter(Boolean),
   }] : [];
   const degrees = (has('education') ? (has('educationResult') ? m.education || [] : withoutResults(m.education || [])) : []).map((e) => ({
     title: join([`${e.degree}${e.subject ? ` in ${e.subject}` : ''}`, e.group]), when: e.year ? String(e.year) : '', lines: [join([e.institute, boardText(e)]), resultText(e)].filter(Boolean),

@@ -5,6 +5,7 @@ import { educationText, fmtDuration, fmtMonth, jobText, parseMonth } from './his
 import { safeUrl } from './url.js';
 
 export const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+const latinDigits = (v) => v.replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x9e6);
 export const lower = (v) => clean(v).toLocaleLowerCase('en');
 export const normEmail = (v) => clean(v).toLowerCase();
 
@@ -49,6 +50,20 @@ export const batchName = (v) => { const p = batchParts(v); return p ? `Batch ${p
 export const inBatch = (v) => batchName(v).toLowerCase().replace(/^batch .*/, (s) => (batchParts(v) ? s : `batch ${v}`));
 /** Sections of one batch have the same group, so a batch is counted once. */
 export const batchGroup = (v) => { const p = batchParts(v); return p ? `B${p.batch}` : String(v); };
+/** SEIP batches had sections, SICIP starts with batch 11. For any other batch the number alone does not tell the program. */
+export const programOf = (v) => (batchParts(v) ? 'SEIP' : /^\d+$/.test(v) && Number(v) >= 11 ? 'SICIP' : '');
+/** A section as people write it: "a", "A" and "Section A" are A. "Section 2", "02" and "২" are 2. */
+export const tidySection = (v) => latinDigits(clean(v)).toUpperCase().replace(/^(?:SECTION|SEC(?![A-Z]))/, '').replace(/[^A-Z0-9-]/g, '').replace(/^-+|-+$/g, '').replace(/^0+(?=\d)/, '').slice(0, 10);
+/** Program, batch and section of a member, or of a batch. An own section comes before the one in the batch code. SICIP has none. */
+export function classOf({ batchNumber, program, section } = {}) {
+  const p = batchParts(batchNumber), name = program || programOf(batchNumber);
+  return { program: name, batch: p ? p.batch : batchNumber || '', section: name === 'SICIP' ? '' : section || (p ? String(p.section) : '') };
+}
+/** "SEIP, Batch 3, Section 2" or "SICIP, Batch 11". Empty without a batch. */
+export function batchLabel(m) {
+  const c = classOf(m);
+  return c.batch ? [c.program, `Batch ${c.batch}`, c.section && `Section ${c.section}`].filter(Boolean).join(', ') : '';
+}
 /** Oldest first: batches with sections, then class codes such as 4IB2, then plain numbers. */
 const age = (v) => (batchParts(v) ? 0 : /^\d+$/.test(v) ? 2 : 1);
 export const compareBatch = (a, b) => age(a) - age(b) || String(a).localeCompare(String(b), 'en', { numeric: true });
@@ -59,7 +74,7 @@ export const compareBatch = (a, b) => age(a) - age(b) || String(a).localeCompare
  * Returns { number, known, sections }, or null when it cannot be a batch. `sections`: batch 1 exists only as B1S1, B1S2.
  */
 export function findBatch(numbers, typed) {
-  const s = clean(typed).replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x9e6).toUpperCase()
+  const s = latinDigits(clean(typed)).toUpperCase()
     .replace(/^PGD[\s-]*GB[\s,.:-]*/, '').replace(/^BATCH[\s.:#-]*(?:(?:NUMBER|NO)[\s.:#-]*)?/, '').replace(/[\s-]*BATCH$/, '').replace(/^(\d+)\.0+$/, '$1');
   const short = (v) => String(v).replace(/[\s-]+/g, ''), key = short(s), same = numbers.find((n) => short(n) === key);
   if (same !== undefined) return { number: same, known: true, sections: [] };
@@ -68,6 +83,17 @@ export function findBatch(numbers, typed) {
   const number = part ? `B${part[1]}S${part[2]}` : plain ? (plain[1].length < 4 && Number(plain[1])) || null : batchKey(key);
   if (!number) return null;
   return { number, known: numbers.includes(number), sections: numbers.filter((n) => batchParts(n)?.batch === number) };
+}
+/**
+ * Batch and section, typed apart. When the list has this batch by sections, both together give its code, and nothing is left for `section`.
+ * A section that is part of the typed batch itself ("Batch 3, Section 2") counts first.
+ */
+export function findClass(numbers, typed, section, program) {
+  const found = findBatch(numbers, typed);
+  if (!found) return null;
+  if (program === 'SICIP' || batchParts(found.number)) return { ...found, section: '' };
+  const own = tidySection(section), code = `B${found.number}S${own}`;
+  return own && numbers.includes(code) ? { number: code, known: true, sections: [], section: '' } : { ...found, section: own };
 }
 export const BATCH_HELP = 'Write your batch number, such as 16. A roll number or a year does not work here';
 
@@ -93,7 +119,7 @@ export const compareName = (a, b) => mainName(a).localeCompare(mainName(b), 'en'
 export const fold = (v) => clean(lower(v).replace(/(\p{L}{2,})\.(?=\p{L})/gu, '$1 ').replace(/[.'’]/g, '').replace(/[-_/]/g, ' ').replace(/iz(?=[aei])/g, 'is').replace(/\bpgd gb\b/g, 'pgdgb'));
 
 /** For comparing Student IDs (roll numbers): spaces, hyphens and Bangla digits make no difference. */
-export const studentKey = (v) => clean(v).replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x9e6).toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const studentKey = (v) => latinDigits(clean(v)).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 const COMMON_MAIL = /^(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|me|aol|proton|protonmail)\.(com|me|net|co\.uk|co\.in|in)$/;
 /** "s•••@gmail.com": enough to recognise the own address, and never its length. A private domain can hold a name or an employer, so it is hidden too. */
@@ -153,6 +179,7 @@ export function checkField(name, input) {
     const value = list.filter((t) => !seen.has(lower(t)) && seen.add(lower(t))).slice(0, 20);
     return value.join(',').length > f.max ? { value, error: `${f.label} is too long` } : { value };
   }
+  if (f.type === 'section') return { value: tidySection(input) };
   const text = f.type === 'textarea' ? String(input ?? '').trim() : clean(input);
   if (!text) return f.required ? { value: '', error: `${f.label} is required` } : { value: '' };
   if (f.max && text.length > f.max) return { value: text, error: `${f.label} can have at most ${f.max} characters` };

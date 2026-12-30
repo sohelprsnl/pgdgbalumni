@@ -26,7 +26,7 @@ export const CATEGORIES = [
   { key: 'age', label: 'Age', group: 'Personal', fields: ['age'], sensitive: true, needs: 'birthYear' }, // the age gives the year away
   { key: 'address', label: 'Present address', group: 'Personal', fields: ['address'], sensitive: true },
 
-  { key: 'batch', label: 'Batch, program and session', group: 'Academic', fields: ['batchNumber', 'program', 'session'], on: true },
+  { key: 'batch', label: 'Program, batch, section and session', group: 'Academic', fields: ['program', 'batchNumber', 'section', 'session'], on: true },
   { key: 'academicDates', label: 'Course dates and institution', group: 'Academic', fields: ['startDate', 'completionDate', 'closingDate', 'institution'], on: true },
   { key: 'roll', label: 'Roll number', group: 'Academic', fields: ['rollNumber'], sensitive: true },
   { key: 'cgpa', label: 'CGPA', group: 'Academic', fields: ['cgpa'], sensitive: true },
@@ -93,8 +93,9 @@ export const FIELDS = [
   { name: 'city', list: 'city', label: 'City', section: 'Personal', type: 'text', max: 60, importable: true, aliases: ['district', 'town'] },
   { name: 'country', list: 'country', label: 'Country', section: 'Personal', type: 'text', max: 60, importable: true, aliases: [] },
 
-  { name: 'batchNumber', label: 'Batch number', section: 'Academic', type: 'batch', importable: true, aliases: ['batch', 'batch no'] },
   { name: 'program', label: 'Program', section: 'Academic', type: 'program', importable: true, aliases: ['project', 'program name', 'programme'] },
+  { name: 'batchNumber', label: 'Batch number', section: 'Academic', type: 'batch', importable: true, aliases: ['batch', 'batch no'] },
+  { name: 'section', label: 'Section', section: 'Academic', type: 'section', optional: true, hint: 'Such as 2. Only SEIP batches had sections.' },
   { name: 'session', label: 'Academic session', section: 'Academic', fromBatch: true },
   { name: 'startDate', label: 'Course starting date', section: 'Academic', type: 'date', fromBatch: true },
   { name: 'completionDate', label: 'Course completion date', section: 'Academic', type: 'date', fromBatch: true },

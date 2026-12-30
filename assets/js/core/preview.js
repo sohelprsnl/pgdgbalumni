@@ -10,6 +10,7 @@ export function previewOf(view, sharing) {
   const visible = CATEGORIES.filter((c) => sharing[c.key]?.on), out = { id: view.id, fullName: view.fullName, isSelf: false, visible: visible.map((c) => c.key) };
   for (const f of visible.flatMap((c) => c.fields)) if (isFilled(view[f])) out[f] = view[f];
   if (out.education && !out.visible.includes('educationResult')) out.education = withoutResults(out.education);
+  if (view.role) out.role = view.role;
   if (out.whatsapp && view.whatsappStatus) out.whatsappStatus = view.whatsappStatus;
   return out;
 }
